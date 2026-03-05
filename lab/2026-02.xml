@@ -1,0 +1,499 @@
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:56 GMT</d:getlastmodified>
+        <d:resourcetype>
+          <d:collection/>
+        </d:resourcetype>
+        <d:quota-used-bytes>7368700767</d:quota-used-bytes>
+        <d:quota-available-bytes>723408650240</d:quota-available-bytes>
+        <d:getetag>"6998b94094dd9"</d:getetag>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Cnaes.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:34:19 GMT</d:getlastmodified>
+        <d:getcontentlength>22078</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"6b882e79ee2d129c56b33b8acf0a87fb"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas0.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:34:52 GMT</d:getlastmodified>
+        <d:getcontentlength>500543934</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"755fb0024de360bc4d490141ca50291e"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas1.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:34:58 GMT</d:getlastmodified>
+        <d:getcontentlength>77870274</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"4503a850477a787c5e9b3c03e24a9c4d"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas2.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:04 GMT</d:getlastmodified>
+        <d:getcontentlength>79102111</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"a22664c9a771d221070b60405cdd3be7"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas3.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:10 GMT</d:getlastmodified>
+        <d:getcontentlength>85121754</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"991ad55630d6e836d03b5b793932a789"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas4.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:17 GMT</d:getlastmodified>
+        <d:getcontentlength>90281365</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"78815c13ef662b16a7553ac04b2ea93f"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas5.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:24 GMT</d:getlastmodified>
+        <d:getcontentlength>97409282</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"6b0e97a42448ecc15383b315f495c72e"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas6.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:31 GMT</d:getlastmodified>
+        <d:getcontentlength>94330569</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"103b380eeea1c5ab0672f5ffac10d61a"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas7.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:38 GMT</d:getlastmodified>
+        <d:getcontentlength>98869198</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"7ba6974a3c51ac83a73223af10b36561"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas8.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:45 GMT</d:getlastmodified>
+        <d:getcontentlength>98980708</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"7e5a2b761eebf8e6ac09eba8e680e466"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Empresas9.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:35:52 GMT</d:getlastmodified>
+        <d:getcontentlength>94544447</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"0e37326425c6a891f727a93194d031ef"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos0.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:38:03 GMT</d:getlastmodified>
+        <d:getcontentlength>1989391459</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"e6d949f569b061a0364e3befabc97626"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos1.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:38:29 GMT</d:getlastmodified>
+        <d:getcontentlength>340886969</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"9cb4f06b622c69f3c6bf2a245d0227a2"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos2.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:38:51 GMT</d:getlastmodified>
+        <d:getcontentlength>334995312</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"26902add354b1b2e93113553345b0c89"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos3.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:39:15 GMT</d:getlastmodified>
+        <d:getcontentlength>362687089</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"7e338290c852f0153645f14063a6525a"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos4.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:39:38 GMT</d:getlastmodified>
+        <d:getcontentlength>346237992</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"aa8ea0d12f7d6e5cf1df0887fbd4aba4"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos5.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:40:01 GMT</d:getlastmodified>
+        <d:getcontentlength>334172512</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"f8fd75ec25f592a5c55c63d96a30dfdd"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos6.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:40:24 GMT</d:getlastmodified>
+        <d:getcontentlength>357406599</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"c8d91f2bc4ee4d0984da19eb46196ccb"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos7.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:40:48 GMT</d:getlastmodified>
+        <d:getcontentlength>351107568</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"5e812df2c8e26a072eabf41ccacf183a"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos8.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:10 GMT</d:getlastmodified>
+        <d:getcontentlength>334759218</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"63b37780ee0d1430f8d1d4ab696428ef"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Estabelecimentos9.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:33 GMT</d:getlastmodified>
+        <d:getcontentlength>351366307</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"3d9b96e0cd47c5daf174820a2616a381"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Motivos.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:34 GMT</d:getlastmodified>
+        <d:getcontentlength>1180</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"8d103104fc2e8ec09dba4d92ba87016d"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Municipios.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:35 GMT</d:getlastmodified>
+        <d:getcontentlength>43443</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"54e530d77d38db2c7d266f237b182c77"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Naturezas.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:36 GMT</d:getlastmodified>
+        <d:getcontentlength>1563</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"96ae01813cee63b7b3bced2b22c38a70"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Paises.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:37 GMT</d:getlastmodified>
+        <d:getcontentlength>2745</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"d0a29d02eb85413e4013de60d379a677"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Qualificacoes.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:38 GMT</d:getlastmodified>
+        <d:getcontentlength>980</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"4d98208df772a17282bdb7bbe5921834"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Simples.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:41:58 GMT</d:getlastmodified>
+        <d:getcontentlength>285766276</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"6f610938ac57284430a2c8b3433124f1"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios0.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:13 GMT</d:getlastmodified>
+        <d:getcontentlength>218575039</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"b7091d3daca8afff6d4807f159847ae1"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios1.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:18 GMT</d:getlastmodified>
+        <d:getcontentlength>49637512</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"31d76b357f0127d658694816cb799a1e"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios2.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:21 GMT</d:getlastmodified>
+        <d:getcontentlength>49181509</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"454d40bb9d583d27c36b52970f9a2bb1"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios3.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:26 GMT</d:getlastmodified>
+        <d:getcontentlength>49221656</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"793e183820f8a30d5fe1abaa5cb2aa53"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios4.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:30 GMT</d:getlastmodified>
+        <d:getcontentlength>49310454</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"cbb402f0ec8f48eb19f345b7c433d09a"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios5.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:34 GMT</d:getlastmodified>
+        <d:getcontentlength>49573062</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"3e941907e71bc76e4d1d30e492f7d7a5"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios6.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:38 GMT</d:getlastmodified>
+        <d:getcontentlength>49185463</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"a8326d98af0a1d120d92c4e916c0582d"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios7.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:42 GMT</d:getlastmodified>
+        <d:getcontentlength>49224775</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"5e2f930e6918abd5f4b2823cddc4977b"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios8.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:46 GMT</d:getlastmodified>
+        <d:getcontentlength>49348528</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"4b028d72db3cd0b667bf9d79a36bfe11"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/public.php/dav/files/YggdBLfdninEJX9/2026-02/Socios9.zip</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getlastmodified>Fri, 20 Feb 2026 19:42:50 GMT</d:getlastmodified>
+        <d:getcontentlength>49539837</d:getcontentlength>
+        <d:resourcetype/>
+        <d:getetag>"319461e78a78715d6cd8fb1dcfb171b1"</d:getetag>
+        <d:getcontenttype>application/zip</d:getcontenttype>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>
