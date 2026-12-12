@@ -1,2 +1,9 @@
 node_modules/
 tmp/
+/*.sqlite
+/*.sqlite-journal
+/*.sqlite-wal
+/*.sqlite-shm
+/sqlite/
+/diffs/
+/exports/

@@ -1,0 +1,254 @@
+import { expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Database } from "bun:sqlite";
+
+const root = join(import.meta.dir, "..");
+test("monthly workflow resumes through diff validation and cleanup", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "cnpj-monthly-"));
+  const project = join(temp, "project");
+  const mirror = join(temp, "mirror");
+  const widths: Record<string, number> = {
+    Cnaes: 2,
+    Empresas0: 7,
+    Estabelecimentos0: 30,
+    Motivos: 2,
+    Municipios: 2,
+    Naturezas: 2,
+    Paises: 2,
+    Qualificacoes: 2,
+    Simples: 7,
+    Socios0: 11,
+  };
+  let server: ReturnType<typeof Bun.serve> | undefined;
+  try {
+    for (const folder of ["mise-tasks", "lib"])
+      await cp(join(root, folder), join(project, folder), { recursive: true });
+    for (const month of ["2023-12", "2024-01"]) {
+      const release = join(mirror, `${month}-15`);
+      await mkdir(release, { recursive: true });
+      for (const [category, width] of Object.entries(widths)) {
+        const work = await mkdtemp(join(temp, "csv-"));
+        await writeFile(
+          join(work, "data.csv"),
+          (
+            [...Array(width)]
+              .map((_, i) => (i === 0 ? "01" : i === 1 ? month : ""))
+              .join(";") + "\n"
+          ).repeat(
+            category === "Estabelecimentos0" && month === "2024-01" ? 2 : 1,
+          ),
+        );
+        const archive = join(release, `${category}.zip`);
+        const result = Bun.spawnSync(["zip", "-q", archive, "data.csv"], {
+          cwd: work,
+        });
+        if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+        await rm(work, { recursive: true, force: true });
+      }
+    }
+    server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const pathname = new URL(req.url).pathname;
+        const path = join(mirror, decodeURIComponent(pathname));
+        if (pathname.endsWith("/")) {
+          const names = readdirSync(path);
+          return new Response(
+            `<html>${names.map((n) => `<a href="${n}${n.includes(".") ? "" : "/"}">${n}</a>`).join("")}</html>`,
+            { headers: { "content-type": "text/html" } },
+          );
+        }
+        return new Response(Bun.file(path));
+      },
+    });
+    const cache = join(project, "tmp/zips/2024-01");
+    await mkdir(cache, { recursive: true });
+    const partial = await Bun.file(
+      join(mirror, "2024-01-15/Cnaes.zip"),
+    ).arrayBuffer();
+    await writeFile(
+      join(cache, "Cnaes.zip.part"),
+      new Uint8Array(partial).subarray(0, 32),
+    );
+    const env = {
+      ...Bun.env,
+      CNPJ_MIRROR_URL: `http://localhost:${server.port}`,
+    };
+    const runMonth = async () => {
+      const child = Bun.spawn(
+        ["bun", join(project, "mise-tasks/monthly-cnpj.ts"), "2024-01"],
+        { cwd: project, env, stdout: "pipe", stderr: "pipe" },
+      );
+      const [exitCode, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      return { exitCode, stdout, stderr };
+    };
+    const target = join(project, "sqlite/2024-01/diff.sqlite");
+    await mkdir(join(project, "sqlite/2024-01"), { recursive: true });
+    await writeFile(target, "broken");
+    const checker = join(project, "mise-tasks/check-cnpj.ts");
+    const original = await Bun.file(checker).text();
+    const state = join(project, "sqlite/.monthly");
+    const receipt = Bun.file(join(state, "2023-12.validated.json"));
+    const importing = join(state, "2023-12.importing");
+    await Bun.write(checker, 'throw new Error("forced validation failure")');
+    const rejected = await runMonth();
+    expect(rejected.exitCode).not.toBe(0);
+    expect(rejected.stderr).toContain("forced validation failure");
+    expect(await receipt.exists()).toBe(false);
+    expect(await Bun.file(importing).exists()).toBe(true);
+    await Bun.write(checker, original);
+    const failed = await runMonth();
+    expect(failed.exitCode).not.toBe(0);
+    expect(failed.stderr.toString()).toContain("not a database");
+    expect(
+      (await Array.fromAsync(new Bun.Glob("*.zip").scan(cache))).length,
+    ).toBe(10);
+    expect(
+      (
+        await Array.fromAsync(
+          new Bun.Glob("*/*.sqlite").scan(join(project, "sqlite")),
+        )
+      ).length,
+    ).toBe(23);
+    expect(await receipt.exists()).toBe(true);
+    expect(await Bun.file(importing).exists()).toBe(false);
+    // Older imports could leave a matching receipt alongside an unfinished marker.
+    await Bun.write(importing, "");
+    await Bun.write(checker, 'throw new Error("forced validation failure")');
+    expect((await runMonth()).stderr).toContain("forced validation failure");
+    await Bun.write(checker, original);
+    server.stop();
+    server = undefined;
+    await rm(target);
+    const result = await runMonth();
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toContain("via hash index");
+    expect(
+      result.stdout
+        .split("\n")
+        .filter((line) => line.startsWith("quick_check:")),
+    ).toEqual([`quick_check: ${target}`]);
+    expect(result.exitCode).toBe(0);
+    expect(await Bun.file(importing).exists()).toBe(false);
+    using diff = new Database(target, { readonly: true });
+    expect(diff.query("select count(*) n from diff_progresso").get()).toEqual({
+      n: 10,
+    });
+    expect(diff.query("select sum(quantidade) n from resumo").get()).toEqual({
+      n: 12,
+    });
+    for (const month of ["2023-12", "2024-01"]) {
+      let indexCount = 0;
+      for (const path of new Bun.Glob("*.sqlite").scanSync(
+        join(project, "sqlite", month),
+      )) {
+        if (path === "diff.sqlite") continue;
+        using db = new Database(join(project, "sqlite", month, path), {
+          readonly: true,
+        });
+        expect(
+          db
+            .query(
+              "select name from sqlite_schema where type='table' and name not in ('_cnpj_transform','_cnpj_removed','_cnpj_storage','_cnpj_estabelecimentos_removed')",
+            )
+            .all(),
+        ).toEqual([{ name: path.replace(/\.sqlite$/, "") }]);
+        indexCount += (
+          db
+            .query(
+              "select count(*) n from sqlite_schema where name like 'idx_%'",
+            )
+            .get() as { n: number }
+        ).n;
+      }
+      expect(indexCount).toBe(1);
+      expect(
+        (
+          await Array.fromAsync(
+            new Bun.Glob("*.zip*").scan(join(project, "tmp/zips", month)),
+          )
+        ).length,
+      ).toBe(0);
+    }
+    const partialDb = new Database(target);
+    partialDb.exec(
+      "delete from diff_progresso where tabela <> 'empresas'; delete from cnaes; delete from estabelecimentos; delete from motivos; delete from municipios; delete from naturezas; delete from paises; delete from qualificacoes; delete from simples; delete from socios; create trigger stop before insert on socios begin select raise(abort,'injected interruption'); end;",
+    );
+    const interrupted = await runMonth();
+    expect(interrupted.exitCode).not.toBe(0);
+    expect(await Bun.file(target).exists()).toBe(true);
+    expect(
+      partialDb
+        .query("select tabela from diff_progresso")
+        .all()
+        .map((x: any) => x.tabela),
+    ).toContain("estabelecimentos");
+    expect(
+      partialDb
+        .query("select tabela from diff_progresso")
+        .all()
+        .map((x: any) => x.tabela),
+    ).not.toContain("socios");
+    partialDb.exec("drop trigger stop");
+    partialDb.close();
+    const resumed = await runMonth();
+    expect(resumed.exitCode).toBe(0);
+    expect(resumed.stdout.toString()).not.toContain("Comparando empresas");
+    using finished = new Database(target, { readonly: true });
+    expect(
+      finished.query("select sum(quantidade) n from resumo").get(),
+    ).toEqual({
+      n: 12,
+    });
+    const before = (await Bun.file(target).stat()).mtimeMs;
+    const dir = join(project, "sqlite/2024-01");
+    const manifest = Bun.file(join(dir, "_cnpj_import.sqlite"));
+    const stamp = (await manifest.stat()).mtimeMs;
+    const digest = Bun.CryptoHasher.hash(
+      "sha256",
+      await manifest.bytes(),
+      "hex",
+    );
+    const repeated = Bun.spawnSync([
+      "bun",
+      join(project, "mise-tasks/transform-cnpj.ts"),
+      dir,
+    ]);
+    expect(repeated.exitCode).toBe(0);
+    expect((await manifest.stat()).mtimeMs).toBe(stamp);
+    expect(Bun.CryptoHasher.hash("sha256", await manifest.bytes(), "hex")).toBe(
+      digest,
+    );
+    expect((await runMonth()).exitCode).toBe(0);
+    expect((await Bun.file(target).stat()).mtimeMs).toBe(before);
+    const check = () =>
+      Bun.spawnSync([
+        "bun",
+        join(project, "mise-tasks/quick-check-cnpj.ts"),
+        "2024-01",
+      ]);
+    const good = check();
+    expect(good.exitCode).toBe(0);
+    expect(good.stdout.toString().match(/quick_check:/g)).toHaveLength(11);
+    expect(good.stdout.toString()).not.toContain("diff.sqlite");
+    // Offset 36 in the SQLite header stores the number of free pages.
+    const companies = join(dir, "empresas.sqlite");
+    const bytes = Buffer.from(await Bun.file(companies).bytes());
+    bytes.writeUInt32BE(bytes.readUInt32BE(36) + 1, 36);
+    await Bun.write(companies, bytes);
+    const bad = check();
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.stderr.toString()).toContain(companies);
+    expect(bad.stderr.toString()).toContain("Freelist");
+  } finally {
+    server?.stop();
+    await rm(temp, { recursive: true, force: true });
+  }
+});

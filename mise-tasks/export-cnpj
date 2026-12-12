@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Export distinct eight-digit CNPJ roots, one per line"
+#USAGE arg "<month>" help="Snapshot month (YYYY-MM)"
+set -euo pipefail
+export LC_ALL=C
+
+if [[ $# != 1 || ! $1 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
+  echo "Usage: $0 YYYY-MM" >&2
+  exit 2
+fi
+project=$(dirname "$(dirname "$(realpath "$0")")")
+source_db="$project/sqlite/$1/empresas.sqlite"
+output="$project/exports/cnpj-basico-$1.txt"
+mkdir -p "$(dirname "$output")"
+partial=$(mktemp "$output.XXXXXXXX")
+trap 'rm -f -- "$partial"' EXIT
+
+sqlite3 -init /dev/null -readonly -batch -bail -noheader -list "$source_db" \
+  "SELECT DISTINCT CASE WHEN typeof(cnpj_basico)='integer' THEN printf('%08d',cnpj_basico) ELSE cnpj_basico END FROM empresas ORDER BY cnpj_basico;" > "$partial"
+if ! awk 'length != 8 || /[^0-9]/ {exit 1}' "$partial"; then
+  echo "Invalid CNPJ root in $source_db" >&2
+  exit 1
+fi
+mv -T -- "$partial" "$output"
+stat -c '%n (%s bytes)' "$output"

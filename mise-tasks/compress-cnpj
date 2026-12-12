@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+#MISE description="Compress a CNPJ month with Zstd, verify it and remove the original folder"
+#USAGE arg "<month>" help="Snapshot month (YYYY-MM)"
+set -euo pipefail
+export LC_ALL=C
+SECONDS=0
+
+fail() { echo "ERROR: $*" >&2; exit 1; }
+log() { printf '[%02d:%02d:%02d] %s\n' "$((SECONDS/3600))" "$((SECONDS/60%60))" "$((SECONDS%60))" "$*"; }
+stats() {
+  awk -v raw="$1" -v packed="$2" 'BEGIN {
+    printf "%.0f -> %.0f bytes", raw, packed
+    if (raw) printf " (%.2f%% saved)", 100*(1-packed/raw)
+  }'
+}
+
+[[ $# == 1 && $1 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || fail "Usage: $0 YYYY-MM"
+root=$(dirname "$(dirname "$(realpath "$0")")")/sqlite
+src="$root/$1"
+dest="$root/compressed/$1"
+mkdir -p "$root/.monthly"
+exec 9>>"$root/.monthly/lock"
+flock -n 9 || fail "Another monthly or compression task is running"
+[[ -d $src && ! -L $src ]] || fail "Expected a month directory: $src"
+[[ ! -L $root/compressed ]] || fail "Refusing symlink: $root/compressed"
+[[ ! -e $dest && ! -L $dest ]] || fail "Destination already exists: $dest"
+mkdir -p "$root/compressed"
+work=$(mktemp -d "$root/compressed/.$1.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+mkdir "$work/data"
+
+# Include hidden files and track changes while large databases are compressed.
+inventory() {
+  find "$src" -printf '%y %D %i %s %T@ %C@ %P\0' | sort -z
+}
+inventory > "$work/before"
+find "$src" -depth -mindepth 1 -printf '%P\0' > "$work/paths"
+mapfile -d '' -t paths < "$work/paths"
+files=()
+for path in "${paths[@]}"; do
+  file="$src/$path"
+  [[ ! -L $file ]] || fail "Refusing symlink: $file"
+  if [[ -d $file ]]; then
+    mkdir -p "$work/data/$path"
+  elif [[ -f $file ]]; then
+    files+=("$path")
+  else
+    fail "Unsupported file: $file"
+  fi
+done
+count=${#files[@]}
+(( count )) || fail "No files in $src"
+log "Compressing $count files from $src to $dest"
+raw=0 packed=0
+for i in "${!files[@]}"; do
+  path=${files[i]}
+  file="$src/$path"
+  out="$work/data/$path.zst"
+  log "[$((i+1))/$count] Compressing $path"
+  start=$SECONDS
+  size=$(stat -c %s -- "$file")
+  zstd -19 -T0 --check --progress -o "$out" -- "$file"
+  bytes=$(stat -c %s -- "$out")
+  raw=$((raw+size))
+  packed=$((packed+bytes))
+  log "$path in $((SECONDS-start))s: $(stats "$size" "$bytes")"
+done
+
+for i in "${!files[@]}"; do
+  path=${files[i]}
+  log "[$((i+1))/$count] Verifying $path"
+  zstd -qdc -- "$work/data/$path.zst" | cmp - "$src/$path"
+done
+inventory > "$work/after"
+cmp -s "$work/before" "$work/after" || fail "Source changed during compression"
+mv -Tn -- "$work/data" "$dest"
+[[ ! -d $work/data ]] || fail "Destination appeared during compression"
+sync -f "$dest"
+log "Verified $count files: $(stats "$raw" "$packed"). Removing $src"
+# Only remove inventoried entries, in depth-first order. Never erase new files.
+for path in "${paths[@]}"; do
+  if [[ -d $src/$path ]]; then
+    rmdir -- "$src/$path"
+  else
+    rm -- "$src/$path"
+  fi
+done
+rmdir -- "$src"
+log "Completed $dest: $(stats "$raw" "$packed")"

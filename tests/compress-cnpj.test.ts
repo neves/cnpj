@@ -1,0 +1,83 @@
+import { expect, test } from "bun:test";
+import { copyFile, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+async function fixture(run: (root: string, src: string, dest: string) => Promise<void>) {
+  const root = await mkdtemp(join(tmpdir(), "cnpj-compress-"));
+  const src = join(root, "sqlite/2023-09");
+  try {
+    await mkdir(join(src, ".diff-index"), { recursive: true });
+    await mkdir(join(root, "mise-tasks"));
+    await copyFile(join(import.meta.dir, "../mise-tasks/compress-cnpj"), join(root, "mise-tasks/compress-cnpj"));
+    await writeFile(join(src, "empresas.sqlite"), "empresa".repeat(1000));
+    await run(root, src, join(root, "sqlite/compressed/2023-09"));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+function compress(root: string, path = Bun.env.PATH) {
+  return Bun.spawnSync(["bash", "mise-tasks/compress-cnpj", "2023-09"], {
+    cwd: root, env: { ...Bun.env, PATH: path },
+  });
+}
+
+test("archives each file, including hidden paths, before removing the month", () =>
+  fixture(async (root, src, dest) => {
+    await writeFile(join(src, ".diff-index/a b.sqlite"), "index");
+    await writeFile(join(src, "empty"), "");
+    const result = compress(root);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("Verified 3 files");
+    expect(result.stdout.toString()).toContain("% saved");
+    expect(await readdir(join(root, "sqlite"))).not.toContain("2023-09");
+    for (const [file, expected] of [
+      ["empresas.sqlite", "empresa".repeat(1000)],
+      [".diff-index/a b.sqlite", "index"],
+      ["empty", ""],
+    ]) {
+      const decoded = Bun.spawnSync(["zstd", "-dc", join(dest, file + ".zst")]);
+      expect(decoded.exitCode).toBe(0);
+      expect(decoded.stdout.toString()).toBe(expected);
+    }
+  }));
+
+test("refuses symlinks and existing destinations", () =>
+  fixture(async (root, src, dest) => {
+    await symlink("empresas.sqlite", join(src, "link"));
+    expect(compress(root).exitCode).not.toBe(0);
+    await rm(join(src, "link"));
+    await mkdir(dest, { recursive: true });
+    expect(compress(root).exitCode).not.toBe(0);
+    expect(await readdir(dest)).toEqual([]);
+    expect(await Bun.file(join(src, "empresas.sqlite")).exists()).toBe(true);
+  }));
+
+test("failed verification preserves originals and cleans up staging", () =>
+  fixture(async (root, src) => {
+    const zstd = Bun.which("zstd");
+    await writeFile(join(root, "zstd"), `#!/bin/bash
+if [[ $1 == -qdc ]]; then echo corrupt; exit 0; fi
+exec "${zstd}" "$@"
+`, { mode: 0o755 });
+    const result = compress(root, root + ":" + Bun.env.PATH);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stdout.toString()).toContain("Verifying");
+    expect(await readdir(join(root, "sqlite/compressed"))).toEqual([]);
+    expect(await Bun.file(join(src, "empresas.sqlite")).text()).toBe("empresa".repeat(1000));
+  }));
+
+test("a new file during compression prevents removal of the entire month", () =>
+  fixture(async (root, src) => {
+    await writeFile(join(root, "zstd"), `#!/bin/bash
+touch sqlite/2023-09/new
+exec "${Bun.which("zstd")}" "$@"
+`, { mode: 0o755 });
+    const result = compress(root, root + ":" + Bun.env.PATH);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain("Source changed");
+    expect(await readdir(join(root, "sqlite/compressed"))).toEqual([]);
+    expect(await Bun.file(join(src, "empresas.sqlite")).exists()).toBe(true);
+    expect(await Bun.file(join(src, "new")).exists()).toBe(true);
+  }));

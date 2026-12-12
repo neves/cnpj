@@ -1,0 +1,165 @@
+2026-12-12T06:46:53.019-03:00 0.000 @ start
+2026-12-12T06:46:53.043-03:00 0.024 @ baseline
+2026-12-12T06:46:53.048-03:00 0.029 @ release
+2026-12-12T06:46:53.397-03:00 0.378 @ download
+2026-12-12T06:46:53.397-03:00 0.378 2023-09: checking Cnaes.zip
+2026-12-12T06:46:53.625-03:00 0.606 2023-09: checking Empresas0.zip
+2026-12-12T06:47:06.034-03:00 13.015 2023-09: checking Empresas1.zip
+2026-12-12T06:47:09.759-03:00 16.740 2023-09: checking Empresas2.zip
+2026-12-12T06:47:13.139-03:00 20.120 2023-09: checking Empresas3.zip
+2026-12-12T06:47:16.464-03:00 23.445 2023-09: checking Empresas4.zip
+2026-12-12T06:47:20.750-03:00 27.730 2023-09: checking Empresas5.zip
+2026-12-12T06:47:24.457-03:00 31.438 2023-09: checking Empresas6.zip
+2026-12-12T06:47:28.508-03:00 35.489 2023-09: checking Empresas7.zip
+2026-12-12T06:47:32.541-03:00 39.522 2023-09: checking Empresas8.zip
+2026-12-12T06:47:36.561-03:00 43.542 2023-09: checking Empresas9.zip
+2026-12-12T06:47:40.992-03:00 47.973 2023-09: checking Estabelecimentos0.zip
+2026-12-12T06:48:18.841-03:00 85.822 2023-09: checking Estabelecimentos1.zip
+2026-12-12T06:48:31.670-03:00 98.651 2023-09: checking Estabelecimentos2.zip
+2026-12-12T06:48:43.715-03:00 110.695 2023-09: checking Estabelecimentos3.zip
+2026-12-12T06:48:53.422-03:00 120.403 2023-09: checking Estabelecimentos4.zip
+2026-12-12T06:49:03.253-03:00 130.234 2023-09: checking Estabelecimentos5.zip
+2026-12-12T06:49:13.573-03:00 140.554 2023-09: checking Estabelecimentos6.zip
+2026-12-12T06:49:23.581-03:00 150.562 2023-09: checking Estabelecimentos7.zip
+2026-12-12T06:49:36.238-03:00 163.219 2023-09: checking Estabelecimentos8.zip
+2026-12-12T06:49:45.967-03:00 172.948 2023-09: checking Estabelecimentos9.zip
+2026-12-12T06:49:59.150-03:00 186.131 2023-09: checking Motivos.zip
+2026-12-12T06:49:59.343-03:00 186.324 2023-09: checking Municipios.zip
+2026-12-12T06:49:59.549-03:00 186.530 2023-09: checking Naturezas.zip
+2026-12-12T06:49:59.751-03:00 186.732 2023-09: checking Paises.zip
+2026-12-12T06:50:00.062-03:00 187.043 2023-09: checking Qualificacoes.zip
+2026-12-12T06:50:00.271-03:00 187.252 2023-09: checking Simples.zip
+2026-12-12T06:50:16.717-03:00 203.698 2023-09: checking Socios0.zip
+2026-12-12T06:50:21.701-03:00 208.681 2023-09: checking Socios1.zip
+2026-12-12T06:50:24.317-03:00 211.298 2023-09: checking Socios2.zip
+2026-12-12T06:50:26.596-03:00 213.577 2023-09: checking Socios3.zip
+2026-12-12T06:50:28.595-03:00 215.576 2023-09: checking Socios4.zip
+2026-12-12T06:50:31.014-03:00 217.995 2023-09: checking Socios5.zip
+2026-12-12T06:50:33.167-03:00 220.148 2023-09: checking Socios6.zip
+2026-12-12T06:50:35.232-03:00 222.213 2023-09: checking Socios7.zip
+2026-12-12T06:50:37.617-03:00 224.597 2023-09: checking Socios8.zip
+2026-12-12T06:50:39.872-03:00 226.853 2023-09: checking Socios9.zip
+2026-12-12T06:50:42.073-03:00 229.054 @ import
+2026-12-12T06:50:42.853-03:00 229.833 Importing Cnaes.zip
+2026-12-12T06:50:42.911-03:00 229.892 Importing Empresas0.zip
+2026-12-12T06:51:44.672-03:00 291.653 Importing Empresas1.zip
+2026-12-12T06:52:02.143-03:00 309.124 Importing Empresas2.zip
+2026-12-12T06:52:19.723-03:00 326.704 Importing Empresas3.zip
+2026-12-12T06:52:37.529-03:00 344.510 Importing Empresas4.zip
+2026-12-12T06:52:56.722-03:00 363.703 Importing Empresas5.zip
+2026-12-12T06:53:15.382-03:00 382.363 Importing Empresas6.zip
+2026-12-12T06:53:33.692-03:00 400.673 Importing Empresas7.zip
+2026-12-12T06:53:52.161-03:00 419.142 Importing Empresas8.zip
+2026-12-12T06:54:11.308-03:00 438.289 Importing Empresas9.zip
+2026-12-12T06:54:30.492-03:00 457.472 Importing Estabelecimentos0.zip
+2026-12-12T06:57:11.257-03:00 618.238 Importing Estabelecimentos1.zip
+2026-12-12T06:57:56.387-03:00 663.368 Importing Estabelecimentos2.zip
+2026-12-12T06:58:41.587-03:00 708.568 Importing Estabelecimentos3.zip
+2026-12-12T06:59:25.566-03:00 752.547 Importing Estabelecimentos4.zip
+2026-12-12T07:00:10.659-03:00 797.640 Importing Estabelecimentos5.zip
+2026-12-12T07:00:55.951-03:00 842.932 Importing Estabelecimentos6.zip
+2026-12-12T07:01:40.624-03:00 887.605 Importing Estabelecimentos7.zip
+2026-12-12T07:02:26.756-03:00 933.737 Importing Estabelecimentos8.zip
+2026-12-12T07:03:10.836-03:00 977.817 Importing Estabelecimentos9.zip
+2026-12-12T07:03:55.708-03:00 1022.689 Importing Motivos.zip
+2026-12-12T07:03:55.764-03:00 1022.745 Importing Municipios.zip
+2026-12-12T07:03:55.824-03:00 1022.805 Importing Naturezas.zip
+2026-12-12T07:03:55.881-03:00 1022.862 Importing Paises.zip
+2026-12-12T07:03:55.935-03:00 1022.916 Importing Qualificacoes.zip
+2026-12-12T07:03:55.984-03:00 1022.965 Importing Simples.zip
+2026-12-12T07:06:05.604-03:00 1152.585 Importing Socios0.zip
+2026-12-12T07:06:31.941-03:00 1178.922 Importing Socios1.zip
+2026-12-12T07:06:41.075-03:00 1188.056 Importing Socios2.zip
+2026-12-12T07:06:51.651-03:00 1198.631 Importing Socios3.zip
+2026-12-12T07:07:02.375-03:00 1209.356 Importing Socios4.zip
+2026-12-12T07:07:12.523-03:00 1219.503 Importing Socios5.zip
+2026-12-12T07:07:22.775-03:00 1229.756 Importing Socios6.zip
+2026-12-12T07:07:33.237-03:00 1240.218 Importing Socios7.zip
+2026-12-12T07:07:43.312-03:00 1250.293 Importing Socios8.zip
+2026-12-12T07:07:53.191-03:00 1260.172 Importing Socios9.zip
+2026-12-12T07:08:03.452-03:00 1270.433 Converting identifiers and deduplicating companies and establishments
+2026-12-12T07:08:04.080-03:00 1271.061 @ transform
+2026-12-12T07:08:04.080-03:00 1271.061 @ transform_values
+2026-12-12T07:08:48.331-03:00 1315.312 @ convert_tables
+2026-12-12T07:10:13.279-03:00 1400.260 @ establishments
+2026-12-12T07:22:08.412-03:00 2115.393 @ socios_index
+2026-12-12T07:22:31.703-03:00 2138.684 @ compact
+2026-12-12T07:22:31.703-03:00 2138.684 Vacuuming empresas
+2026-12-12T07:25:36.402-03:00 2323.382 Vacuuming estabelecimentos
+2026-12-12T07:34:29.725-03:00 2856.706 @ storage
+2026-12-12T07:34:29.791-03:00 2856.772 Storage change by SQLite file (before -> after; saved):
+2026-12-12T07:34:29.835-03:00 2856.816   _cnpj_import.sqlite: 12,288 -> 36,864 bytes; -24,576 bytes (-200.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   cnaes.sqlite: 102,400 -> 102,400 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   empresas.sqlite: 3,327,651,840 -> 3,100,192,768 bytes; 227,459,072 bytes (6.84%)
+2026-12-12T07:34:29.835-03:00 2856.816   estabelecimentos.sqlite: 8,712,294,400 -> 8,459,448,320 bytes; 252,846,080 bytes (2.90%)
+2026-12-12T07:34:29.835-03:00 2856.816   motivos.sqlite: 8,192 -> 8,192 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   municipios.sqlite: 131,072 -> 131,072 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   naturezas.sqlite: 16,384 -> 16,384 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   paises.sqlite: 16,384 -> 16,384 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   qualificacoes.sqlite: 8,192 -> 8,192 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   simples.sqlite: 1,023,987,712 -> 1,023,987,712 bytes; 0 bytes (0.00%)
+2026-12-12T07:34:29.835-03:00 2856.816   socios.sqlite: 1,360,580,608 -> 1,671,471,104 bytes; -310,890,496 bytes (-22.85%)
+2026-12-12T07:34:29.835-03:00 2856.816 @ hash
+2026-12-12T07:34:30.457-03:00 2857.438 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/empresas.sqlite
+2026-12-12T07:35:11.304-03:00 2898.285 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/estabelecimentos.sqlite
+2026-12-12T07:36:41.666-03:00 2988.647 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/simples.sqlite
+2026-12-12T07:37:20.973-03:00 3027.954 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/socios.sqlite
+2026-12-12T07:38:44.900-03:00 3111.881 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/cnaes.sqlite
+2026-12-12T07:38:44.929-03:00 3111.910 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/municipios.sqlite
+2026-12-12T07:38:44.968-03:00 3111.949 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/motivos.sqlite
+2026-12-12T07:38:44.997-03:00 3111.978 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/paises.sqlite
+2026-12-12T07:38:45.025-03:00 3112.006 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/naturezas.sqlite
+2026-12-12T07:38:45.053-03:00 3112.034 Indexando hashes de /mnt/ssd/cnpj/sqlite/2023-09/qualificacoes.sqlite
+2026-12-12T07:38:45.080-03:00 3112.061 Transform v8 complete | 1 tables converted | 6 duplicate companies removed | 1 duplicate establishments removed | 54,982,274 companies retained
+2026-12-12T07:38:45.084-03:00 3112.065 Indexing CNPJ lookup columns
+2026-12-12T07:38:45.090-03:00 3112.071 37 archives, 172648878 rows
+2026-12-12T07:38:45.092-03:00 3112.072 @ check
+2026-12-12T07:41:19.641-03:00 3266.622 empresas: 54,982,274 rows counted via hash index (54,982,280 source), 640 rows compared
+2026-12-12T07:41:19.932-03:00 3266.913 estabelecimentos: 57,873,636 rows counted via hash index (57,873,637 source), 640 rows compared
+2026-12-12T07:41:19.936-03:00 3266.917 simples: 36,566,479 rows counted via hash index (36,566,479 source), 64 rows compared
+2026-12-12T07:41:19.974-03:00 3266.955 socios: 23,219,078 rows counted via hash index (23,219,078 source), 640 rows compared
+2026-12-12T07:41:19.983-03:00 3266.964 cnaes: 1,359 rows counted via hash index (1,359 source), 1,359 rows compared
+2026-12-12T07:41:20.001-03:00 3266.982 municipios: 5,571 rows counted via hash index (5,571 source), 5,571 rows compared
+2026-12-12T07:41:20.004-03:00 3266.985 motivos: 61 rows counted via hash index (61 source), 61 rows compared
+2026-12-12T07:41:20.007-03:00 3266.988 paises: 255 rows counted via hash index (255 source), 255 rows compared
+2026-12-12T07:41:20.010-03:00 3266.991 naturezas: 90 rows counted via hash index (90 source), 90 rows compared
+2026-12-12T07:41:20.012-03:00 3266.993 qualificacoes: 68 rows counted via hash index (68 source), 68 rows compared
+2026-12-12T07:41:20.012-03:00 3266.993 PASS (sampled) | 37 ZIP members | 172,648,871 SQLite rows | 9,388 CSV rows compared | 6 duplicate companies removed per transform record | 154.9s
+2026-12-12T07:41:20.016-03:00 3266.997 @ quick_check
+2026-12-12T07:41:20.017-03:00 3266.998 @ quick /mnt/ssd/cnpj/sqlite/2023-09/_cnpj_import.sqlite
+2026-12-12T07:41:20.017-03:00 3266.998 @ quick /mnt/ssd/cnpj/sqlite/2023-09/cnaes.sqlite
+2026-12-12T07:41:20.018-03:00 3266.999 @ quick /mnt/ssd/cnpj/sqlite/2023-09/empresas.sqlite
+2026-12-12T07:44:44.575-03:00 3471.556 @ quick /mnt/ssd/cnpj/sqlite/2023-09/estabelecimentos.sqlite
+2026-12-12T07:54:41.324-03:00 4068.305 @ quick /mnt/ssd/cnpj/sqlite/2023-09/motivos.sqlite
+2026-12-12T07:54:41.365-03:00 4068.346 @ quick /mnt/ssd/cnpj/sqlite/2023-09/municipios.sqlite
+2026-12-12T07:54:41.383-03:00 4068.364 @ quick /mnt/ssd/cnpj/sqlite/2023-09/naturezas.sqlite
+2026-12-12T07:54:41.384-03:00 4068.365 @ quick /mnt/ssd/cnpj/sqlite/2023-09/paises.sqlite
+2026-12-12T07:54:41.385-03:00 4068.366 @ quick /mnt/ssd/cnpj/sqlite/2023-09/qualificacoes.sqlite
+2026-12-12T07:54:41.386-03:00 4068.367 @ quick /mnt/ssd/cnpj/sqlite/2023-09/simples.sqlite
+2026-12-12T07:56:00.704-03:00 4147.685 @ quick /mnt/ssd/cnpj/sqlite/2023-09/socios.sqlite
+2026-12-12T07:58:08.392-03:00 4275.373 @ diff
+2026-12-12T07:58:09.394-03:00 4276.375 Comparando empresas (hash + bitmap)
+2026-12-12T07:59:44.871-03:00 4371.852 empresas | preparação 0.71s | comparação 95.48s
+2026-12-12T07:59:44.876-03:00 4371.857 Comparando estabelecimentos (hash)
+2026-12-12T08:04:17.456-03:00 4644.437 estabelecimentos | preparação 0.00s | comparação 272.58s
+2026-12-12T08:04:17.461-03:00 4644.442 Comparando simples (hash)
+2026-12-12T08:05:02.907-03:00 4689.888 simples | preparação 0.00s | comparação 45.45s
+2026-12-12T08:05:02.912-03:00 4689.893 Comparando socios (hash)
+2026-12-12T08:07:20.013-03:00 4826.994 socios | preparação 0.00s | comparação 137.10s
+2026-12-12T08:07:20.017-03:00 4826.998 Comparando cnaes (hash)
+2026-12-12T08:07:20.030-03:00 4827.011 cnaes | preparação 0.00s | comparação 0.01s
+2026-12-12T08:07:20.033-03:00 4827.014 Comparando municipios (hash)
+2026-12-12T08:07:20.048-03:00 4827.029 municipios | preparação 0.00s | comparação 0.02s
+2026-12-12T08:07:20.052-03:00 4827.033 Comparando motivos (hash)
+2026-12-12T08:07:20.063-03:00 4827.044 motivos | preparação 0.00s | comparação 0.01s
+2026-12-12T08:07:20.067-03:00 4827.048 Comparando paises (hash)
+2026-12-12T08:07:20.079-03:00 4827.060 paises | preparação 0.00s | comparação 0.01s
+2026-12-12T08:07:20.083-03:00 4827.064 Comparando naturezas (hash)
+2026-12-12T08:07:20.095-03:00 4827.076 naturezas | preparação 0.00s | comparação 0.01s
+2026-12-12T08:07:20.099-03:00 4827.080 Comparando qualificacoes (hash)
+2026-12-12T08:07:20.115-03:00 4827.096 qualificacoes | preparação 0.00s | comparação 0.02s
+2026-12-12T08:07:20.116-03:00 4827.097 Diff concluído: /mnt/ssd/cnpj/sqlite/2023-09/diff.sqlite
+2026-12-12T08:07:20.136-03:00 4827.117 @ validate_diff
+2026-12-12T08:07:35.717-03:00 4842.698 @ cleanup
+2026-12-12T08:07:35.843-03:00 4842.824 Validated /mnt/ssd/cnpj/sqlite/2023-09 and /mnt/ssd/cnpj/sqlite/2023-09/diff.sqlite
+2026-12-12T08:07:35.849-03:00 4842.830 @ exit 0
