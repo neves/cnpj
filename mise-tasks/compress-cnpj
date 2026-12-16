@@ -15,6 +15,8 @@ stats() {
 }
 
 [[ $# == 1 && $1 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || fail "Usage: $0 YYYY-MM"
+level=${CNPJ_ZSTD_LEVEL-12}
+[[ $level =~ ^([1-9]|1[0-9])$ ]] || fail "CNPJ_ZSTD_LEVEL must be an integer from 1 to 19"
 root=$(dirname "$(dirname "$(realpath "$0")")")/sqlite
 src="$root/$1"
 dest="$root/compressed/$1"
@@ -51,7 +53,7 @@ for path in "${paths[@]}"; do
 done
 count=${#files[@]}
 (( count )) || fail "No files in $src"
-log "Compressing $count files from $src to $dest"
+log "Compressing $count files from $src to $dest (Zstd level $level)"
 raw=0 packed=0
 for i in "${!files[@]}"; do
   path=${files[i]}
@@ -60,7 +62,7 @@ for i in "${!files[@]}"; do
   log "[$((i+1))/$count] Compressing $path"
   start=$SECONDS
   size=$(stat -c %s -- "$file")
-  zstd -19 -T0 --check --progress -o "$out" -- "$file"
+  zstd "-$level" -T0 --check --progress -o "$out" -- "$file"
   bytes=$(stat -c %s -- "$out")
   raw=$((raw+size))
   packed=$((packed+bytes))

@@ -49,9 +49,13 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
         await rm(work, { recursive: true, force: true });
       }
     }
+    let active = 0;
+    let peak = 0;
+    let corrupt = true;
+    const requests: string[] = [];
     server = Bun.serve({
       port: 0,
-      fetch(req) {
+      async fetch(req) {
         const pathname = new URL(req.url).pathname;
         const path = join(mirror, decodeURIComponent(pathname));
         if (pathname.endsWith("/")) {
@@ -61,6 +65,12 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
             { headers: { "content-type": "text/html" } },
           );
         }
+        requests.push(pathname);
+        peak = Math.max(peak, ++active);
+        await Bun.sleep(20);
+        active--;
+        if (corrupt && pathname.endsWith("/Socios0.zip"))
+          return new Response("broken ZIP");
         return new Response(Bun.file(path));
       },
     });
@@ -73,14 +83,20 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
       join(cache, "Cnaes.zip.part"),
       new Uint8Array(partial).subarray(0, 32),
     );
-    const env = {
+    const env: Record<string, string | undefined> = {
       ...Bun.env,
       CNPJ_MIRROR_URL: `http://localhost:${server.port}`,
     };
-    const runMonth = async () => {
+    delete env.CNPJ_DOWNLOAD_JOBS;
+    const runMonth = async (jobs?: string) => {
       const child = Bun.spawn(
         ["bun", join(project, "mise-tasks/monthly-cnpj.ts"), "2024-01"],
-        { cwd: project, env, stdout: "pipe", stderr: "pipe" },
+        {
+          cwd: project,
+          env: jobs === undefined ? env : { ...env, CNPJ_DOWNLOAD_JOBS: jobs },
+          stdout: "pipe",
+          stderr: "pipe",
+        },
       );
       const [exitCode, stdout, stderr] = await Promise.all([
         child.exited,
@@ -97,14 +113,35 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     const state = join(project, "sqlite/.monthly");
     const receipt = Bun.file(join(state, "2023-12.validated.json"));
     const importing = join(state, "2023-12.importing");
+    const badJobs = await runMonth("0");
+    expect(badJobs.exitCode).not.toBe(0);
+    expect(badJobs.stderr).toContain("CNPJ_DOWNLOAD_JOBS");
+    expect(requests).toHaveLength(0);
+    const invalid = await runMonth();
+    expect(invalid.exitCode).not.toBe(0);
+    expect(invalid.stderr).toContain("ZIP integrity check failed");
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(8);
+    const baseline = join(project, "sqlite/2023-12/_cnpj_import.sqlite");
+    expect(await Bun.file(baseline).exists()).toBe(false);
+    corrupt = false;
+    requests.length = 0;
     await Bun.write(checker, 'throw new Error("forced validation failure")');
     const rejected = await runMonth();
     expect(rejected.exitCode).not.toBe(0);
+    expect(requests).toEqual(["/2023-12-15/Socios0.zip"]);
     expect(rejected.stderr).toContain("forced validation failure");
+    expect(rejected.stdout).toMatch(
+      /^\[\d+:\d{2}:\d{2}\] Building empresas.sqlite$/m,
+    );
+    expect(rejected.stdout).not.toContain("Vacuuming");
+    expect(rejected.stderr).toMatch(/^\[\d+:\d{2}:\d{2}\] /);
     expect(await receipt.exists()).toBe(false);
     expect(await Bun.file(importing).exists()).toBe(true);
     await Bun.write(checker, original);
-    const failed = await runMonth();
+    peak = 0;
+    const failed = await runMonth("2");
+    expect(peak).toBe(2);
     expect(failed.exitCode).not.toBe(0);
     expect(failed.stderr.toString()).toContain("not a database");
     expect(
@@ -133,6 +170,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     expect(
       result.stdout
         .split("\n")
+        .map((line) => line.replace(/^\[\d+:\d{2}:\d{2}\] /, ""))
         .filter((line) => line.startsWith("quick_check:")),
     ).toEqual([`quick_check: ${target}`]);
     expect(result.exitCode).toBe(0);
@@ -251,4 +289,4 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     server?.stop();
     await rm(temp, { recursive: true, force: true });
   }
-});
+}, 30_000);

@@ -28,7 +28,16 @@ confirma que se trata de uma correção do mesmo cadastro.
   verificadores podem coexistir. A chave impõe unicidade, sem validar o
   cálculo dos dígitos. Para um mesmo CNPJ completo, a importação mantém
   a primeira cópia idêntica, audita as demais e interrompe a reconstrução
-  se encontrar valores divergentes.
+  se encontrar valores divergentes. Com uma competência de referência
+  aprovada, a transformação mantém a única linha diferente da referência
+  quando todas as demais coincidem com ela. Quando todas as linhas diferem
+  da referência, uma regra opcional mantém a linha com a maior data de
+  situação cadastral quando todas as datas estão preenchidas e há uma
+  única linha com essa data. O manifesto identifica a regra de cada
+  remoção aprovada. Outra opção combina linhas com a mesma data de
+  situação cadastral, comparando cada campo com a referência. Valores
+  divergentes para o mesmo campo interrompem a carga. O manifesto guarda
+  a referência, as linhas de origem e o resultado da combinação.
 - Entre competências, uma troca de dígitos verificadores gera uma exclusão
   (`evento = 0`) e uma inclusão (`evento = 1`). Quando a chave se mantém e
   os demais dados mudam, o diff grava as versões anterior e nova

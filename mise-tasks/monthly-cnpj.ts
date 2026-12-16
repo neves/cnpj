@@ -5,6 +5,9 @@ import type { layouts } from "../lib/cnpj-layout.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
 
 const root = resolve(import.meta.dir, "..");
 const tasks = import.meta.dir;
@@ -21,9 +24,10 @@ const tables = new Set(
 const args = Bun.argv.slice(2);
 const validMonth = (s: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 
-function run(args: string[], cwd = root) {
+function run(args: string[], cwd = root, input?: string) {
   const result = Bun.spawnSync(args, {
     cwd,
+    stdin: input === undefined ? "ignore" : Buffer.from(input),
     env: {
       ...Bun.env,
       SQLITE_TMPDIR: Bun.env.SQLITE_TMPDIR ?? join(root, "sqlite"),
@@ -136,39 +140,64 @@ async function goodZip(path: string) {
   if (!(await Bun.file(path).exists())) return false;
   return Bun.spawnSync(["unzip", "-tqq", path]).exitCode === 0;
 }
-async function download(url: string, dest: string) {
-  if (await goodZip(dest)) return;
-  const part = dest.replace(/\.zip$/, ".zip.part");
-  if (!(await goodZip(part))) {
-    const existing = (await Bun.file(part).exists())
-      ? Number((await stat(part)).size)
-      : 0;
-    const opts = [
-      "curl",
-      "-fsSL",
-      "--retry",
-      "3",
-      "--connect-timeout",
-      "20",
-      "--speed-limit",
-      "1024",
-      "--speed-time",
-      "90",
-      "-o",
-      part,
-    ];
-    if (existing) {
-      const resumed = Bun.spawnSync([...opts, "-C", "-", url]);
-      if (![0, 18, 22, 33, 36].includes(resumed.exitCode!))
-        throw new Error(resumed.stderr.toString());
-      if (resumed.exitCode !== 0 || !(await goodZip(part))) run([...opts, url]);
-    } else run([...opts, url]);
-    if (!(await goodZip(part))) {
-      await rm(part, { force: true });
-      throw new Error(`ZIP integrity check failed: ${dest}`);
-    }
+async function downloadAll(
+  { url, files }: { url: string; files: string[] },
+  dir: string,
+) {
+  const pending: string[] = [];
+  for (const name of new Set(files)) {
+    const dest = join(dir, name);
+    if (await goodZip(dest)) continue;
+    const part = dest + ".part";
+    if (await goodZip(part)) {
+      await rm(part + ".aria2", { force: true });
+      await rename(part, dest);
+    } else pending.push(name);
   }
-  await rename(part, dest);
+  if (!pending.length) return;
+
+  // One queue per release. Keep aria2's control files for interrupted transfers.
+  const fetchBatch = (names: string[]) => {
+    console.log(`Downloading ${names.length} ZIPs into ${dir}`);
+    const input = names
+      .map((name) => `${url}${name}\n  out=${name}.part\n`)
+      .join("");
+    run(
+      [
+        "aria2c",
+        "--no-conf",
+        "--input-file=-",
+        `--max-concurrent-downloads=${downloadJobs}`,
+        "--split=1",
+        "--continue=true",
+        "--auto-file-renaming=false",
+        "--allow-overwrite=true",
+        "--file-allocation=none",
+        "--max-tries=4",
+        "--retry-wait=2",
+        "--connect-timeout=20",
+        "--timeout=90",
+      ],
+      dir,
+      input,
+    );
+  };
+  fetchBatch(pending);
+  for (const name of pending) {
+    const dest = join(dir, name);
+    const part = dest + ".part";
+    console.log(`Checking ${name}`);
+    if (!(await goodZip(part))) {
+      // A resumed file can contain a stale prefix from a previous download.
+      await rm(part, { force: true });
+      fetchBatch([name]);
+      if (!(await goodZip(part))) {
+        await rm(part, { force: true });
+        throw new Error(`ZIP integrity check failed: ${dest}`);
+      }
+    }
+    await rename(part, dest);
+  }
 }
 async function prepare(month: string, baseline = false) {
   const dir = database(month),
@@ -235,10 +264,7 @@ async function prepare(month: string, baseline = false) {
   );
   if (extras.length)
     throw new Error(`Unexpected ZIPs in ${zipDir}: ${extras.join(", ")}`);
-  for (const name of inventory.files) {
-    console.log(`${month}: checking ${name}`);
-    await download(inventory.url + name, join(zipDir, name));
-  }
+  await downloadAll(inventory, zipDir);
   run([join(tasks, "import-cnpj-bash"), zipDir, dir]);
   run(["bun", join(tasks, "check-cnpj.ts"), "--indexed-counts", zipDir, dir]);
   const out = {
@@ -310,12 +336,14 @@ async function monthly(month: string) {
     saved = await readJson(receipt);
   const sources = [old.database, current.database];
   const targetExists = await Bun.file(target).exists();
-  if (!(
-    targetExists &&
-    saved &&
-    JSON.stringify(saved.sources) === JSON.stringify(sources) &&
-    JSON.stringify(saved.diff) === JSON.stringify(await stamp(target))
-  )) {
+  if (
+    !(
+      targetExists &&
+      saved &&
+      JSON.stringify(saved.sources) === JSON.stringify(sources) &&
+      JSON.stringify(saved.diff) === JSON.stringify(await stamp(target))
+    )
+  ) {
     if (
       targetExists &&
       saved &&
@@ -334,16 +362,43 @@ if (args.includes("--help")) {
   console.log("Usage: mise run monthly-cnpj YYYY-MM");
   process.exit(0);
 }
+const downloadJobs = Bun.env.CNPJ_DOWNLOAD_JOBS ?? "8";
+if (!/^[1-9]\d*$/.test(downloadJobs) || Number(downloadJobs) > 2147483647)
+  throw new Error(
+    "CNPJ_DOWNLOAD_JOBS must be an integer between 1 and 2147483647",
+  );
 const month = args.at(-1);
 if (!month || !validMonth(month)) throw new Error("expected YYYY-MM");
 await mkdir(stateDir, { recursive: true });
 if (!args.includes("--locked")) {
-  run([
+  // Timestamp the entire locked workflow, including shell and SQLite output.
+  const child = spawn(
     "flock",
-    join(stateDir, "lock"),
-    "bun",
-    import.meta.path,
-    "--locked",
-    month,
-  ]);
+    [join(stateDir, "lock"), "bun", import.meta.path, "--locked", month],
+    {
+      env: {
+        ...Bun.env,
+        SQLITE_TMPDIR: Bun.env.SQLITE_TMPDIR ?? join(root, "sqlite"),
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  for (const [input, output] of [
+    [child.stdout, process.stdout],
+    [child.stderr, process.stderr],
+  ] as const) {
+    createInterface({ input, crlfDelay: Infinity }).on("line", (line) => {
+      const seconds = Math.floor(performance.now() / 1000);
+      const elapsed = [
+        Math.floor(seconds / 3600),
+        Math.floor(seconds / 60) % 60,
+        seconds % 60,
+      ]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
+      output.write(`[${elapsed}] ${line}\n`);
+    });
+  }
+  const [code] = await once(child, "close");
+  process.exitCode = code ?? 1;
 } else await monthly(month);

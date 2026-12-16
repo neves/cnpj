@@ -5,12 +5,8 @@ import { basename, resolve } from "node:path";
 
 import { layouts } from "../lib/cnpj-layout.ts";
 import { prepareHashes } from "../lib/cnpj-hash.ts";
-import {
-  compactSnapshot,
-  openSnapshot,
-  snapshotFile,
-} from "../lib/cnpj-snapshot.ts";
-import { transformSnapshot } from "../lib/cnpj-transform.ts";
+import { snapshotFile } from "../lib/cnpj-snapshot.ts";
+import { transformFiles } from "../lib/cnpj-transform.ts";
 
 const args = Bun.argv.slice(2);
 const originalSizes: Record<string, Record<string, number>> = {
@@ -60,6 +56,11 @@ if (args.length === 1 && args[0] === "--help") {
   if (args.length !== 1)
     throw new Error("Expected a snapshot directory. See --help.");
   const directory = resolve(args[0]);
+  const baseline = Bun.env.CNPJ_ESTABLISHMENT_BASELINE;
+  const approvals = Bun.env.CNPJ_ESTABLISHMENT_ARCHIVE_COPIES;
+  const archivedCopies = approvals ? JSON.parse(await readFile(approvals, "utf8")) : [];
+  if (!Array.isArray(archivedCopies))
+    throw new Error("CNPJ_ESTABLISHMENT_ARCHIVE_COPIES must contain an array");
   const month = basename(directory);
   const receiptPath = resolve(directory, `../.monthly/${month}.validated.json`);
   let receipt: { database: Record<string, number[]> } | undefined;
@@ -81,20 +82,13 @@ if (args.length === 1 && args[0] === "--help") {
       }),
     ),
   );
-  let result: ReturnType<typeof transformSnapshot>;
-  {
-    using db = await openSnapshot(directory, Object.keys(layouts), true);
-    db.run("PRAGMA busy_timeout=5000");
-    db.run("PRAGMA synchronous=FULL");
-    const pending = db
-      .query<{ n: number }, []>(
-        "SELECT count(*) AS n FROM _cnpj_import WHERE done<>1",
-      )
-      .get()!.n;
-    if (pending) throw new Error("Cannot transform an incomplete CNPJ import");
-    result = transformSnapshot(db);
-  }
-  compactSnapshot(directory, files);
+  const result = await transformFiles(
+    directory,
+    baseline ? resolve(baseline) : undefined,
+    Bun.env.CNPJ_ESTABLISHMENT_LATEST_STATUS === "1",
+    Bun.env.CNPJ_ESTABLISHMENT_MERGE_TIES === "1",
+    archivedCopies,
+  );
   let storage = await Promise.all(
     files.map(async (table) => {
       const file = `${table}.sqlite`;
@@ -146,9 +140,10 @@ if (args.length === 1 && args[0] === "--help") {
         );
         // Include pages allocated by the storage report itself before commit.
         const { bytes } = ledger
-          .query<{ bytes: number }, []>(
-            "SELECT page_count * page_size AS bytes FROM pragma_page_count, pragma_page_size",
-          )
+          .query<
+            { bytes: number },
+            []
+          >("SELECT page_count * page_size AS bytes FROM pragma_page_count, pragma_page_size")
           .get()!;
         storage = storage.map((row) =>
           row[0] === "_cnpj_import.sqlite"

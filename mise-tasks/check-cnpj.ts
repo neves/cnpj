@@ -1,5 +1,9 @@
 #!/usr/bin/env bun
 import { Database } from "bun:sqlite";
+import {
+  mergeTiedEstablishmentRows,
+  type EstablishmentRow,
+} from "../lib/cnpj-estabelecimentos.ts";
 import { indexedRowCount } from "../lib/cnpj-hash.ts";
 import {
   defaultSnapshot,
@@ -38,6 +42,73 @@ type RemovedRow = {
   kept_rowid: number;
   kept_score: number;
 };
+type ApprovedConflict = {
+  source_rowid: number;
+  kept_rowid: number;
+  cnpj_basico: number | string;
+  cnpj_ordem: number;
+  cnpj_dv: number;
+  resolution: "baseline" | "latest_status_date" | "merged_status_tie" | "archived_copy";
+  archive_evidence: string | null;
+};
+
+function checkMergedEstablishments(
+  db: Database,
+  approvedConflicts: Map<number, ApprovedConflict>,
+) {
+  const sources = new Map<number, EstablishmentRow>();
+  if (!db.query(`
+    SELECT 1 FROM sqlite_schema WHERE type='table' AND name='_cnpj_estabelecimentos_merged'
+  `).get())
+    return sources;
+
+  const lookup = db.query(`
+    SELECT * FROM estabelecimentos.estabelecimentos
+    WHERE cnpj_basico=? AND cnpj_ordem=? AND cnpj_dv=?
+  `);
+  for (const audit of db.query<{
+    anchor_rowid: number;
+    baseline_values: string;
+    source_rows: string;
+    merged_values: string;
+  }, []>("SELECT * FROM _cnpj_estabelecimentos_merged").all()) {
+    const baseline: EstablishmentRow = JSON.parse(audit.baseline_values);
+    const contributors: { rowid: number; values: EstablishmentRow }[] =
+      JSON.parse(audit.source_rows);
+    const merged = mergeTiedEstablishmentRows(baseline, contributors.map(({ values }) => values));
+    const [retained] = lookup.values(...baseline.slice(0, 3));
+    if (
+      !merged || contributors[0].rowid !== audit.anchor_rowid ||
+      JSON.stringify(merged) !== audit.merged_values ||
+      JSON.stringify(retained) !== audit.merged_values
+    )
+      throw new Error(`Invalid merged estabelecimento at rowid ${audit.anchor_rowid}`);
+
+    const [anchor, ...rest] = contributors;
+    for (const { rowid, values } of contributors) {
+      if (!Number.isSafeInteger(rowid) || rowid < 1 || sources.has(rowid))
+        throw new Error(`Invalid merged estabelecimento source rowid ${rowid}`);
+      sources.set(rowid, values);
+    }
+    if (approvedConflicts.has(anchor.rowid))
+      throw new Error(`Unexpected removal audit for merge anchor ${anchor.rowid}`);
+    for (const { rowid } of rest) {
+      const removal = approvedConflicts.get(rowid);
+      if (
+        removal?.resolution !== "merged_status_tie" ||
+        removal.kept_rowid !== anchor.rowid ||
+        removal.cnpj_basico !== baseline[0] ||
+        removal.cnpj_ordem !== baseline[1] ||
+        removal.cnpj_dv !== baseline[2]
+      )
+        throw new Error(`Missing removal audit for merged estabelecimento rowid ${rowid}`);
+    }
+  }
+  for (const removal of approvedConflicts.values())
+    if (removal.resolution === "merged_status_tie" && !sources.has(removal.source_rowid))
+      throw new Error(`Missing merge audit for estabelecimento rowid ${removal.source_rowid}`);
+  return sources;
+}
 
 async function compareRows(
   db: Database,
@@ -47,6 +118,8 @@ async function compareRows(
   complete: boolean,
   removed: Map<number, RemovedRow>,
   keptRoots: Map<number, string>,
+  approvedConflicts: Map<number, ApprovedConflict>,
+  mergedSources: ReadonlyMap<number, EstablishmentRow>,
 ) {
   const columns = layouts[j.table].split(" ");
   const normalize = db.query(`SELECT ${storageValues(j.table, true)}`);
@@ -100,6 +173,12 @@ async function compareRows(
         if (row.length !== columns.length)
           throw new Error(`CSV width mismatch: ${where}`);
         const expected = normalize.values(...row)[0];
+        const mergedSource = mergedSources.get(sourceRowid);
+        if (mergedSource) {
+          if (expected.some((value, i) => value !== mergedSource[i]))
+            throw new Error(`Invalid merged estabelecimento source: ${where}`);
+          continue;
+        }
         if (
           j.table === "empresas" &&
           keptRoots.has(sourceRowid) &&
@@ -115,6 +194,34 @@ async function compareRows(
         const field = expected.findIndex(
           (value, c) => value !== actual[c + offset],
         );
+        const approved = approvedConflicts.get(sourceRowid);
+        if (approved) {
+          const statusDateColumn = columns.indexOf("data_situacao_cadastral");
+          const sourceDate = expected[statusDateColumn];
+          const keptDate = actual[statusDateColumn + offset];
+          if (approved.resolution === "archived_copy") {
+            const { source, reference } = JSON.parse(approved.archive_evidence ?? "{}");
+            if (
+              source?.archive !== j.archive || source?.member !== j.member ||
+              source?.line !== seen + k + 1 ||
+              !reference?.archive || !reference?.member || !reference?.release ||
+              !Number.isSafeInteger(reference.line) || reference.line < 1 ||
+              !/^[a-f0-9]{8}$/.test(reference.crc32 ?? "")
+            )
+              throw new Error(`Invalid archive-copy evidence: ${where}`);
+          }
+          if (
+            expected[0] !== approved.cnpj_basico ||
+            expected[1] !== approved.cnpj_ordem ||
+            expected[2] !== approved.cnpj_dv ||
+            field === -1 ||
+            (approved.resolution === "latest_status_date" &&
+              (typeof sourceDate !== "number" || sourceDate <= 0 ||
+                typeof keptDate !== "number" || keptDate <= sourceDate))
+          )
+            throw new Error(`Invalid approved conflict: ${where}`);
+          continue;
+        }
         if (field !== -1)
           throw new Error(`Value mismatch: ${where}, column ${columns[field]}`);
       }
@@ -126,6 +233,9 @@ async function compareRows(
     return (
       seen -
       [...removed.keys()].filter(
+        (rowid) => rowid >= start && rowid < start + seen,
+      ).length -
+      [...approvedConflicts.keys()].filter(
         (rowid) => rowid >= start && rowid < start + seen,
       ).length
     );
@@ -202,20 +312,52 @@ async function main() {
       .get();
     if (!establishments)
       throw new Error("Missing estabelecimentos transformation");
+    const hasApprovedConflicts = !!db.query(`
+      SELECT 1 FROM pragma_table_info('_cnpj_estabelecimentos_removed')
+      WHERE name='approved_conflict'
+    `).get();
     const audit = db
       .query<{ n: number; invalid: number }, []>(
         `
+      WITH audit_in_key_order AS MATERIALIZED (
+        SELECT source_rowid, kept_rowid, cnpj_basico, cnpj_ordem, cnpj_dv
+          ${hasApprovedConflicts ? ", approved_conflict" : ""}
+        FROM _cnpj_estabelecimentos_removed
+        ORDER BY cnpj_basico, cnpj_ordem, cnpj_dv
+      )
       SELECT count(*) n, count(*) FILTER (WHERE e.cnpj_basico IS NULL OR
-        r.kept_rowid < 1 OR r.source_rowid <= r.kept_rowid OR
+        r.kept_rowid < 1 OR r.source_rowid < 1 OR r.source_rowid = r.kept_rowid OR
+        (r.source_rowid < r.kept_rowid ${hasApprovedConflicts ? "AND r.approved_conflict=0" : ""}) OR
+        r.kept_rowid > (SELECT sum(rows) FROM _cnpj_import WHERE archive LIKE 'Estabelecimentos%') OR
         r.source_rowid > (SELECT sum(rows) FROM _cnpj_import WHERE archive LIKE 'Estabelecimentos%')
       ) invalid
-      FROM _cnpj_estabelecimentos_removed r
-      LEFT JOIN estabelecimentos.estabelecimentos e USING (cnpj_basico,cnpj_ordem,cnpj_dv)
+      FROM audit_in_key_order r
+      LEFT JOIN estabelecimentos.estabelecimentos e
+        ON e.cnpj_basico=+r.cnpj_basico AND e.cnpj_ordem=+r.cnpj_ordem AND e.cnpj_dv=+r.cnpj_dv
     `,
       )
       .get()!;
     if (audit.n !== establishments.removed || audit.invalid)
       throw new Error("Invalid estabelecimentos removal audit");
+    const approvedConflicts = new Map<number, ApprovedConflict>();
+    if (hasApprovedConflicts) {
+      const hasResolution = !!db.query(`
+        SELECT 1 FROM pragma_table_info('_cnpj_estabelecimentos_removed')
+        WHERE name='resolution'
+      `).get();
+      const hasEvidence = !!db.query(`
+        SELECT 1 FROM pragma_table_info('_cnpj_estabelecimentos_removed')
+        WHERE name='archive_evidence'
+      `).get();
+      for (const row of db.query<ApprovedConflict, []>(`
+        SELECT source_rowid, kept_rowid, cnpj_basico, cnpj_ordem, cnpj_dv,
+          ${hasResolution ? "resolution" : "'baseline' AS resolution"},
+          ${hasEvidence ? "archive_evidence" : "NULL AS archive_evidence"}
+        FROM _cnpj_estabelecimentos_removed WHERE approved_conflict=1
+      `).all())
+        approvedConflicts.set(row.source_rowid, row);
+    }
+    const mergedSources = checkMergedEstablishments(db, approvedConflicts);
     const removedRows = db
       .query<
         {
@@ -317,6 +459,8 @@ async function main() {
           full || j.size <= 1024 * 1024,
           removedByTable.get(table) ?? new Map(),
           keptRoots,
+          table === "estabelecimentos" ? approvedConflicts : new Map(),
+          table === "estabelecimentos" ? mergedSources : new Map(),
         );
         expected += c.rows;
       }

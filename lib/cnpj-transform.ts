@@ -1,5 +1,13 @@
-import { rebuildEstablishments } from "./cnpj-estabelecimentos.ts";
-import type { Database } from "bun:sqlite";
+import { rebuildEstablishments, type ArchivedEstablishmentCopy } from "./cnpj-estabelecimentos.ts";
+import { Database } from "bun:sqlite";
+import { existsSync, renameSync } from "node:fs";
+import {
+  compactSnapshot,
+  manifest,
+  openSnapshot,
+  readonlyUri,
+  snapshotFile,
+} from "./cnpj-snapshot.ts";
 
 import { layouts, storageValues } from "./cnpj-layout.ts";
 
@@ -24,9 +32,10 @@ function convertTables(
   let converted = 0;
   for (const table of Object.keys(layouts) as (keyof typeof layouts)[]) {
     const actual = db
-      .query<{ name: string; type: string }, []>(
-        `PRAGMA ${table}.table_info(${table})`,
-      )
+      .query<
+        { name: string; type: string },
+        []
+      >(`PRAGMA ${table}.table_info(${table})`)
       .all();
     if (actual.map((c) => c.name).join(" ") !== layouts[table])
       throw new Error("Unexpected columns: " + table);
@@ -67,11 +76,18 @@ function convertTables(
 }
 
 export function transformSnapshot(db: Database) {
-  const result = transformValues(db);
+  return transformInPlace(db, transformValues(db));
+}
+
+function transformInPlace(
+  db: Database,
+  result: ReturnType<typeof transformValues>,
+) {
   const marker = db
-    .query<{ removed: number }, []>(
-      "SELECT removed FROM _cnpj_transform WHERE version=5",
-    )
+    .query<
+      { removed: number },
+      []
+    >("SELECT removed FROM _cnpj_transform WHERE version=5")
     .get();
   if (marker && db.query("SELECT 1 FROM _cnpj_transform WHERE version=8").get())
     return { ...result, establishmentsRemoved: marker.removed };
@@ -87,18 +103,8 @@ export function transformSnapshot(db: Database) {
       .transaction(() => {
         result.converted += convertTables(db, "final", !!marker);
         const removed = marker?.removed ?? rebuildEstablishments(db);
-        db.exec(
-          "CREATE INDEX IF NOT EXISTS socios.idx_socios_cnpj_basico ON socios(cnpj_basico)",
-        );
-        db.exec(
-          "INSERT OR IGNORE INTO _cnpj_transform VALUES (6,'Untyped columns with explicit import conversions',0)",
-        );
-        db.exec(
-          "INSERT OR IGNORE INTO _cnpj_transform VALUES (7,'simples: primary key on cnpj_basico without rowid',0)",
-        );
-        db.exec(
-          "INSERT INTO _cnpj_transform VALUES (8,'empresas: primary key on cnpj_basico without rowid',0)",
-        );
+        finishIndexes(db);
+        markCompanies(db);
         return removed;
       })
       .immediate();
@@ -126,15 +132,17 @@ function transformValues(db: Database) {
     );
   `);
   const marker = db
-    .query<{ version: number; removed: number }, [number]>(
-      "SELECT version,removed FROM _cnpj_transform WHERE version=?",
-    )
+    .query<
+      { version: number; removed: number },
+      [number]
+    >("SELECT version,removed FROM _cnpj_transform WHERE version=?")
     .get(valueTransformVersion);
   if (marker) return { converted: 0, removed: marker.removed };
   const previousMarker = db
-    .query<{ version: number; removed: number }, []>(
-      "SELECT version,removed FROM _cnpj_transform WHERE version < 4 ORDER BY version DESC LIMIT 1",
-    )
+    .query<
+      { version: number; removed: number },
+      []
+    >("SELECT version,removed FROM _cnpj_transform WHERE version < 4 ORDER BY version DESC LIMIT 1")
     .get();
 
   let converted = 0;
@@ -148,9 +156,10 @@ function transformValues(db: Database) {
       )
       .join(" + ");
     const removedBefore = db
-      .query<{ n: number }, []>(
-        "SELECT count(*) AS n FROM _cnpj_removed WHERE table_name='empresas'",
-      )
+      .query<
+        { n: number },
+        []
+      >("SELECT count(*) AS n FROM _cnpj_removed WHERE table_name='empresas'")
       .get()!.n;
     if (!previousMarker && removedBefore)
       throw new Error(
@@ -191,9 +200,10 @@ function transformValues(db: Database) {
       FROM ranked WHERE source_rowid <> kept_rowid;
       `);
       removed = db
-        .query<{ n: number }, []>(
-          "SELECT count(*) AS n FROM _cnpj_removed WHERE table_name='empresas'",
-        )
+        .query<
+          { n: number },
+          []
+        >("SELECT count(*) AS n FROM _cnpj_removed WHERE table_name='empresas'")
         .get()!.n;
       db.exec(`
       DELETE FROM empresas.empresas
@@ -206,4 +216,164 @@ function transformValues(db: Database) {
   }).immediate();
 
   return { converted, removed };
+}
+
+function finishIndexes(db: Database) {
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS socios.idx_socios_cnpj_basico ON socios(cnpj_basico);
+    INSERT OR IGNORE INTO _cnpj_transform VALUES (6,'Untyped columns with explicit import conversions',0);
+    INSERT OR IGNORE INTO _cnpj_transform VALUES (7,'simples: primary key on cnpj_basico without rowid',0);
+  `);
+}
+
+function markCompanies(db: Database) {
+  db.exec(
+    "INSERT INTO _cnpj_transform VALUES (8,'empresas: primary key on cnpj_basico without rowid',0)",
+  );
+}
+
+const keyed = ["empresas", "estabelecimentos"] as const;
+const outputFile = (dir: string, table: string) =>
+  snapshotFile(dir, `.${table}.final`);
+
+function pending(db: Database) {
+  return db
+    .query(
+      "SELECT 1 FROM main.sqlite_schema WHERE name='_cnpj_publish' AND type='table'",
+    )
+    .get();
+}
+
+// The two renames are individually atomic. Keep the ready marker until both
+// are visible, so a restart can finish a partially published pair.
+function publish(directory: string) {
+  using ledger = new Database(snapshotFile(directory, manifest), {
+    readwrite: true,
+  });
+  return ledger
+    .transaction(() => {
+      if (!pending(ledger))
+        throw new Error("Missing snapshot publication marker");
+      for (const table of keyed) {
+        const output = outputFile(directory, table);
+        const target = snapshotFile(directory, table);
+        const ready = existsSync(output);
+        {
+          using db = new Database(ready ? output : target, { readonly: true });
+          if (
+            !db
+              .query(
+                "SELECT 1 FROM pragma_table_list WHERE schema='main' AND name=? AND wr=1",
+              )
+              .get(table)
+          )
+            throw new Error("Missing finalized table: " + table);
+        }
+        if (ready) renameSync(output, target);
+      }
+      markCompanies(ledger);
+      const { removed } = ledger
+        .query<{ removed: number }, []>("SELECT removed FROM _cnpj_publish")
+        .get()!;
+      ledger.exec("DROP TABLE _cnpj_publish");
+      return removed;
+    })
+    .immediate();
+}
+
+// A full snapshot already occupies all ten attachment slots. Reopen only the
+// three inputs needed for the final pass, leaving room for two fresh outputs.
+async function buildFiles(
+  directory: string,
+  baseline: string | undefined,
+  preferLatestStatus: boolean,
+  mergeTies: boolean,
+  archivedCopies: ArchivedEstablishmentCopy[],
+) {
+  using db = await openSnapshot(directory, [...keyed, "socios"], true);
+  db.exec("PRAGMA main.cache_size=-131072; PRAGMA synchronous=FULL");
+  for (const table of keyed)
+    db.query(`ATTACH ? AS final_${table}`).run(outputFile(directory, table));
+  if (baseline)
+    db.query("ATTACH ? AS baseline_estabelecimentos").run(readonlyUri(baseline));
+  return db
+    .transaction(() => {
+      console.log("Building empresas.sqlite");
+      const columns = layouts.empresas.split(" ").join(", ");
+      db.exec(`
+      CREATE TABLE final_empresas.empresas (
+        ${columns}, PRIMARY KEY(cnpj_basico), CHECK(cnpj_basico <> '')
+      ) WITHOUT ROWID;
+      INSERT INTO final_empresas.empresas
+        SELECT ${columns} FROM empresas.empresas ORDER BY cnpj_basico;
+    `);
+      console.log("Building estabelecimentos.sqlite");
+      rebuildEstablishments(db, true, !!baseline, preferLatestStatus, mergeTies, archivedCopies);
+      finishIndexes(db);
+      db.exec(
+        "CREATE TABLE _cnpj_publish AS SELECT removed FROM _cnpj_transform WHERE version=5",
+      );
+    })
+    .immediate();
+}
+
+export async function transformFiles(
+  directory: string,
+  baseline?: string,
+  preferLatestStatus = false,
+  mergeTies = false,
+  archivedCopies: ArchivedEstablishmentCopy[] = [],
+) {
+  if ((preferLatestStatus || mergeTies || archivedCopies.length) && !baseline)
+    throw new Error("Establishment conflict rules require a baseline");
+  const tables = Object.keys(layouts);
+  let result: ReturnType<typeof transformValues>;
+  let migrated: ReturnType<typeof transformSnapshot> | undefined;
+  let resume: boolean;
+  {
+    using db = await openSnapshot(directory, tables, true);
+    db.exec("PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL");
+    if (db.query("SELECT 1 FROM _cnpj_import WHERE done<>1 LIMIT 1").get())
+      throw new Error("Cannot transform an incomplete CNPJ import");
+    result = transformValues(db);
+    resume = !!pending(db);
+    if (
+      !resume &&
+      (db.query("SELECT 1 FROM _cnpj_transform WHERE version=5").get() ||
+        db
+          .query(
+            `
+          SELECT 1 FROM pragma_table_list t
+          WHERE t.schema NOT IN ('main','temp') AND t.name=t.schema
+            AND ((t.name='simples' AND t.wr=0) OR EXISTS (
+              SELECT 1 FROM pragma_table_info(t.name,t.schema) WHERE type<>''
+            ))
+          LIMIT 1
+        `,
+          )
+          .get())
+    ) {
+      // Legacy snapshots may already have keyed establishments or still
+      // require type conversions skipped by the v4 import checkpoint.
+      const current = db
+        .query("SELECT 1 FROM _cnpj_transform WHERE version=8")
+        .get();
+      if (
+        baseline &&
+        !db.query("SELECT 1 FROM _cnpj_transform WHERE version=5").get()
+      )
+        throw new Error(
+          "The establishment baseline requires a staging snapshot with normalized columns",
+        );
+      migrated = transformInPlace(db, result);
+      if (current) return migrated;
+    }
+  }
+  if (migrated) {
+    compactSnapshot(directory, tables);
+    return migrated;
+  }
+  if (!resume) await buildFiles(directory, baseline, preferLatestStatus, mergeTies, archivedCopies);
+  const establishmentsRemoved = publish(directory);
+  return { ...result, converted: result.converted + 1, establishmentsRemoved };
 }

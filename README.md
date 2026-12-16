@@ -24,9 +24,21 @@ O manifesto registra em `_cnpj_removed` a raiz, as posições originais das linh
 
 Na transformação v5, `estabelecimentos` passa a usar `WITHOUT ROWID` com chave primária `(cnpj_basico, cnpj_ordem, cnpj_dv)`. A importação preserva a ordem original até comparar as 30 colunas das linhas com a mesma chave. Se forem idênticas após a conversão, fica a primeira. A tabela `_cnpj_estabelecimentos_removed` do manifesto registra a chave e os números das linhas removidas e mantidas. Se houver valores divergentes, a transformação interrompe a reconstrução e preserva os registros para análise. O validador busca os estabelecimentos pelo CNPJ completo. A [ADR 0001](docs/adr/0001-chave-de-estabelecimentos.md) explica a escolha da chave e como ela afeta o diff mensal.
 
+Para autorizar a comparação com uma competência anterior, execute `bun mise-tasks/transform-cnpj.ts DIRETÓRIO` com `CNPJ_ESTABLISHMENT_BASELINE` apontando para o arquivo `estabelecimentos.sqlite` da competência de referência. Para cada CNPJ em conflito, a transformação mantém a única linha que difere da referência quando todas as demais coincidem com ela. A auditoria registra `approved_conflict=1` para cada cópia descartada pela regra.
+
+Com `CNPJ_ESTABLISHMENT_LATEST_STATUS=1`, quando todas as linhas do CNPJ diferem da referência, a transformação mantém a linha com a data de situação cadastral mais recente. A decisão exige datas preenchidas e uma única linha com a maior data. A coluna `resolution` registra qual regra resolveu o conflito.
+
+Com `CNPJ_ESTABLISHMENT_MERGE_TIES=1`, linhas em conflito com a mesma data de situação cadastral podem ser combinadas usando a referência. A transformação mantém as alterações compatíveis de cada linha e interrompe a carga quando duas linhas atribuem valores diferentes ao mesmo campo. O manifesto guarda a referência, as linhas de origem e o resultado em `_cnpj_estabelecimentos_merged`.
+
+`CNPJ_ESTABLISHMENT_ARCHIVE_COPIES` aceita o caminho de um manifesto JSON de descartes aprovados individualmente. Cada entrada traz os rowids e valores das duas linhas, além da posição no ZIP da carga e no lote de referência. A transformação confere o par com a carga em preparação e registra `archived_copy` e `archive_evidence` na auditoria.
+
 Na transformação v7, `simples` usa `PRIMARY KEY (cnpj_basico)` e `WITHOUT ROWID`. O índice secundário anterior fica dispensado. O validador busca cada linha pela raiz normalizada. A chave rejeita valores nulos e repetidos. Uma falha na migração desfaz a reconstrução. Consulte o [relatório de armazenamento e hashes](reports/otimizacoes-v7-2023-05-a-2023-08.md).
 
-A reconstrução usa espaço temporário para ordenar a carga. Defina `SQLITE_TMPDIR` em um disco com espaço disponível. A mudança de arquivos invalida os diffs que usam essa competência. Guarde os diffs antigos e os respectivos arquivos `.monthly/YYYY-MM.diff.json` em outra pasta antes de gerar novos comparativos.
+Nas novas importações, a transformação grava as tabelas definitivas em `.empresas.final.sqlite` e `.estabelecimentos.final.sqlite`, na pasta da competência. Depois de confirmar a transação com os dados e a auditoria, substitui os arquivos de preparação por renomeação. Isso evita o `VACUUM` nas novas cargas. Alguns arquivos podem ocupar mais espaço porque as páginas ficam parcialmente preenchidas. Migrações de bases antigas ainda podem executar `VACUUM`.
+
+Se houver interrupção, preserve os arquivos ocultos e repita o comando. O manifesto registra a etapa de publicação em `_cnpj_publish` até concluir as duas renomeações. Reserve espaço para os arquivos de preparação, os definitivos e a ordenação temporária.
+
+Defina `SQLITE_TMPDIR` em um disco com espaço disponível. A mudança de arquivos invalida os diffs que usam essa competência. Guarde os diffs antigos e os respectivos arquivos `.monthly/YYYY-MM.diff.json` em outra pasta antes de gerar novos comparativos.
 
 Repetir a transformação preserva os tamanhos originais de referência e mantém o manifesto intacto quando os dados e as métricas permanecem iguais. Para aplicar a transformação a uma pasta já importada, execute o comando abaixo.
 
@@ -50,9 +62,19 @@ WHERE e.cnpj_basico = 0;
 mise run monthly-cnpj 2023-07
 ```
 
+O prefixo `[HH:MM:SS]` em cada linha indica o tempo decorrido desde o início da execução, inclusive durante o download e os subprocessos. Ao retomar, o contador reinicia.
+
 A tarefa localiza a publicação datada de julho no espelho Casa dos Dados, baixa os ZIPs em `tmp/zips/2023-07/`, importa as tabelas em `sqlite/2023-07/`, cria o índice secundário de sócios e as chaves primárias de empresas, estabelecimentos e Simples, gera `sqlite/2023-07/cnpj.bitmap` e grava o diff de junho para julho em `sqlite/2023-07/diff.sqlite`. Se faltar a base de junho, prepara também essa competência como base de comparação. Um espelho alternativo com a mesma estrutura pode ser configurado com `CNPJ_MIRROR_URL`.
 
-Para retomar, repita o mesmo comando. O download continua em `.zip.part` quando o servidor aceita requisições parciais. Cada ZIP passa por verificação de CRC. A importação salva uma transação por arquivo, os índices são criados individualmente e o diff salva uma transação por tabela em `sqlite/2023-07/diff.sqlite`. Um bloqueio impede duas execuções mensais simultâneas de disputarem os mesmos arquivos.
+Por padrão, o `aria2c` baixa até oito ZIPs em paralelo, com uma conexão por arquivo. Para ajustar o limite, defina `CNPJ_DOWNLOAD_JOBS` com um inteiro positivo.
+
+```bash
+CNPJ_DOWNLOAD_JOBS=16 mise run monthly-cnpj 2023-07
+```
+
+A importação só começa depois que todos os ZIPs passam pela verificação de CRC. Para retomar, repita o mesmo comando. A tarefa reaproveita os ZIPs válidos e retoma os downloads parciais quando o servidor permite. Mantenha os arquivos `.zip.part` e `.zip.part.aria2` na pasta de download.
+
+A importação salva uma transação por arquivo, os índices são criados individualmente e o diff salva uma transação por tabela em `sqlite/2023-07/diff.sqlite`. Um bloqueio impede duas execuções mensais simultâneas de disputarem os mesmos arquivos.
 
 A validação mensal reaproveita as contagens obtidas durante a criação dos índices de hash, inclusive as ocorrências repetidas de sócios. A opção `--indexed-counts` de `check-cnpj.ts` exige que a assinatura do índice corresponda ao arquivo atual para usar essa contagem. Sem índice correspondente, na execução manual padrão ou com `--full`, o validador conta as linhas diretamente.
 
@@ -62,7 +84,7 @@ Para verificar a integridade estrutural do manifesto e dos dez bancos de dados d
 mise run quick-check-cnpj 2023-09
 ```
 
-A validação confere esquemas, contagens e amostras de CSV da carga, executa `PRAGMA quick_check` apenas em `diff.sqlite` e reconcilia inclusões e exclusões do diff com os totais das duas competências. Só então a tarefa remove os ZIPs que preparou e validou. Bases anteriores já completas são reaproveitadas. O diff fica em `sqlite/YYYY-MM/diff.sqlite`; a tabela `diff_progresso` permite retomar sua geração. O histórico de etapas em `sqlite/.monthly/` permite retomar inclusive uma limpeza interrompida, sem repetir o download. Requer Bash, Bun, curl, flock, unzip, iconv e o CLI sqlite3 com suporte a `.import --colsep`.
+A validação confere esquemas, contagens e amostras de CSV da carga, executa `PRAGMA quick_check` apenas em `diff.sqlite` e reconcilia inclusões e exclusões do diff com os totais das duas competências. Só então a tarefa remove os ZIPs que preparou e validou. Bases anteriores já completas são reaproveitadas. O diff fica em `sqlite/YYYY-MM/diff.sqlite`; a tabela `diff_progresso` permite retomar sua geração. O histórico de etapas em `sqlite/.monthly/` permite retomar inclusive uma limpeza interrompida, sem repetir o download. Requer Bash, Bun, aria2c (pacote aria2), flock, unzip, iconv e o CLI sqlite3 com suporte a `.import --colsep`.
 
 ## Compactar uma competência
 
@@ -70,9 +92,22 @@ A validação confere esquemas, contagens e amostras de CSV da carga, executa `P
 mise run compress-cnpj 2023-05
 ```
 
-O comando **remove a pasta original** `sqlite/2023-05/` após verificar a cópia. Cada arquivo recebe o sufixo `.zst` em `sqlite/compressed/2023-05/`, com a mesma estrutura de subpastas, inclusive `.diff-index/`. O Zstandard usa nível 19 e múltiplas threads. O terminal mostra o progresso, o tempo decorrido, os tamanhos e a economia percentual por arquivo e no total.
+O comando **remove a pasta original** `sqlite/2023-05/` após verificar a cópia. Cada arquivo recebe o sufixo `.zst` em `sqlite/compressed/2023-05/`, com a mesma estrutura de subpastas, inclusive `.diff-index/`. O Zstandard usa múltiplas threads e nível 12 por padrão. Para acelerar a compactação, use `CNPJ_ZSTD_LEVEL=9 mise run compress-cnpj 2023-05`. O nível aceita inteiros de 1 a 19. Níveis menores priorizam a velocidade e podem gerar arquivos maiores. O terminal mostra o progresso, o tempo decorrido, os tamanhos e a economia percentual por arquivo e no total.
 
 Escolha um mês que já não seja necessário para o próximo diff. Feche os bancos e evite alterações durante a execução. A tarefa compartilha o bloqueio de `monthly-cnpj`, recusa destinos existentes e links simbólicos e compara cada arquivo descompactado byte a byte com o original antes da remoção. Reserve espaço para manter as duas cópias durante a verificação.
+
+## Fazer backup dos arquivos compactados no Google Drive
+
+Na raiz do repositório, com o remoto `gdrive:` configurado no rclone, execute os comandos abaixo. O `rclone move` preserva a estrutura de subpastas no Google Drive e remove cada arquivo local após verificar a cópia por checksum.
+
+```bash
+rclone move sqlite/compressed gdrive:bkp/cnpj/sqlite/compressed \
+  --checksum --drive-chunk-size 64M \
+  --stats 1m --stats-one-line-date --stats-log-level NOTICE &&
+rclone rmdirs sqlite/compressed
+```
+
+Após o backup, `rclone rmdirs` remove as subpastas vazias e a própria pasta `sqlite/compressed` se estiver vazia. Para manter a pasta principal, use `rclone rmdirs sqlite/compressed --leave-root` no lugar do último comando.
 
 ## Diferenças entre competências
 

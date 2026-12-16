@@ -3,13 +3,9 @@ import { resolve } from "node:path";
 
 import { prepareHashes } from "./cnpj-hash.ts";
 export { archiveTable } from "./cnpj-inventory.ts";
-import {
-  compactSnapshot,
-  defaultSnapshot,
-  openSnapshot,
-} from "./cnpj-snapshot.ts";
+import { defaultSnapshot, openSnapshot } from "./cnpj-snapshot.ts";
 import { layouts, storageValues } from "./cnpj-layout.ts";
-import { transformSnapshot } from "./cnpj-transform.ts";
+import { transformFiles } from "./cnpj-transform.ts";
 export { layouts } from "./cnpj-layout.ts";
 
 export type Member = {
@@ -37,9 +33,10 @@ async function importMember<J extends Member>(
 ) {
   const { archive, table, id, member, size } = job;
   const state = db
-    .query<Checkpoint, [string, number]>(
-      "SELECT * FROM _cnpj_import WHERE archive=? AND id=?",
-    )
+    .query<
+      Checkpoint,
+      [string, number]
+    >("SELECT * FROM _cnpj_import WHERE archive=? AND id=?")
     .get(archive, id)!;
   if (state.done) {
     console.log(
@@ -151,23 +148,18 @@ export async function runImport<J extends Member>(
         `[${i + 1}/${jobs.length}] ${j.archive}/${j.member}`,
         batches,
       );
-    const transform = transformSnapshot(db);
-    console.log(
-      `Transformed snapshot | ${transform.converted} tables converted | ${transform.removed} duplicate companies removed | ${transform.establishmentsRemoved} duplicate establishments removed`,
-    );
-    const indexes = await Bun.file(
-      new URL("./cnpj-indexes.sql", import.meta.url),
-    ).text();
-    db.exec(indexes);
     const { rows } = db
       .query<{ rows: number }, []>("SELECT SUM(rows) AS rows FROM _cnpj_import")
       .get()!;
     console.log(
-      `Finished ${jobs.length} files, ${rows.toLocaleString()} rows: ${out}`,
+      `Imported ${jobs.length} files, ${rows.toLocaleString()} rows: ${out}`,
     );
   } finally {
     db.close();
   }
-  compactSnapshot(out, Object.keys(layouts));
+  const transform = await transformFiles(out);
+  console.log(
+    `Transformed snapshot | ${transform.converted} tables converted | ${transform.removed} duplicate companies removed | ${transform.establishmentsRemoved} duplicate establishments removed`,
+  );
   await prepareHashes(out);
 }

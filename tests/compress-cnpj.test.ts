@@ -17,9 +17,9 @@ async function fixture(run: (root: string, src: string, dest: string) => Promise
   }
 }
 
-function compress(root: string, path = Bun.env.PATH) {
+function compress(root: string, path = Bun.env.PATH, level?: string) {
   return Bun.spawnSync(["bash", "mise-tasks/compress-cnpj", "2023-09"], {
-    cwd: root, env: { ...Bun.env, PATH: path },
+    cwd: root, env: { ...Bun.env, PATH: path, CNPJ_ZSTD_LEVEL: level },
   });
 }
 
@@ -29,6 +29,7 @@ test("archives each file, including hidden paths, before removing the month", ()
     await writeFile(join(src, "empty"), "");
     const result = compress(root);
     expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("Zstd level 12");
     expect(result.stdout.toString()).toContain("Verified 3 files");
     expect(result.stdout.toString()).toContain("% saved");
     expect(await readdir(join(root, "sqlite"))).not.toContain("2023-09");
@@ -80,4 +81,21 @@ exec "${Bun.which("zstd")}" "$@"
     expect(await readdir(join(root, "sqlite/compressed"))).toEqual([]);
     expect(await Bun.file(join(src, "empresas.sqlite")).exists()).toBe(true);
     expect(await Bun.file(join(src, "new")).exists()).toBe(true);
+  }));
+
+test("validates the compression level before processing the month", () =>
+  fixture(async (root, src, dest) => {
+    for (const level of ["0", "20", "9.5", "fast"]) {
+      const result = compress(root, undefined, level);
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr.toString()).toContain("CNPJ_ZSTD_LEVEL");
+    }
+    const input = join(src, "empresas.sqlite");
+    const expected = Bun.spawnSync(["zstd", "-9", "-T0", "-c", input]);
+    expect(expected.exitCode).toBe(0);
+    const result = compress(root, undefined, "9");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("Zstd level 9");
+    const archive = await Bun.file(join(dest, "empresas.sqlite.zst")).bytes();
+    expect(Buffer.from(archive).equals(expected.stdout)).toBe(true);
   }));
