@@ -9,8 +9,8 @@ const maxAssetBytes = 1_916_238_762;
 const GiB = 1024 ** 3;
 const establishmentCompression = [
   { maxBytes: 8 * GiB, level: 3 },
-  { maxBytes: 10 * GiB, level: 5 },
-  { maxBytes: Infinity, level: 7 },
+  { maxBytes: 9 * GiB, level: 5 },
+  { maxBytes: Infinity, level: 6 },
 ];
 const tables = Object.keys(layouts) as (keyof typeof layouts)[];
 type Asset = { file: string; bytes: number; sha256: string };

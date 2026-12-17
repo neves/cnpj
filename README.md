@@ -120,8 +120,8 @@ Para preparar os anexos localmente, use `mise run mes:publicar 2025-02 --prepara
 | Tamanho original de `estabelecimentos.sqlite` | Nível Zstd |
 | --- | ---: |
 | Até 8 GiB | 3 |
-| Acima de 8 GiB até 10 GiB | 5 |
-| Acima de 10 GiB | 7 |
+| Acima de 8 GiB até 9 GiB | 5 |
+| Acima de 9 GiB | 6 |
 
 As demais tabelas usam nível 3. A tarefa calcula a quantidade de partes pelo tamanho **após a compressão**. Cada anexo tem no máximo **1.916.238.762 bytes**, o tamanho aceito para cada parte do release de janeiro de 2025. As partes ficam equilibradas e recebem nomes como `estabelecimentos.sqlite.zst.part1of2` e `estabelecimentos.sqlite.zst.part2of2`.
 
