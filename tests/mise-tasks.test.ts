@@ -60,6 +60,12 @@ test("Mise orienta a carga manual, consulta de raízes e arquivamento", async ()
     expect(
       run("raizes:consultar", "sqlite/2024-12/cnpj.bitmap", "00000001"),
     ).toContain("PRESENTE");
+    const releaseDir = run("mes:publicar", current, "--preparar").trim().split("\n").at(-1)!;
+    const release = await Bun.file(join(releaseDir, "manifest.json")).json();
+    expect(release.competencia).toBe(current);
+    expect(release.diff_base).toBe("2024-11");
+    expect(release.arquivos.find(({ file }: { file: string }) => file === "estabelecimentos.sqlite"))
+      .toMatchObject({ rows: 1, nivel_zstd: 3, assets: [{ file: "estabelecimentos.sqlite.zst" }] });
     {
       using db = new Database(
         join(project, "sqlite/2024-12/_cnpj_import.sqlite"),

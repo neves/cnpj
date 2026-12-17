@@ -61,6 +61,7 @@ A importação inclui a transformação. A validação padrão confere o esquema
 | `mes:status YYYY-MM` | Consultar o progresso local | Apenas o projeto |
 | `mes:processar YYYY-MM` | Processar ou retomar um mês | Acesso ao espelho para publicações pendentes |
 | `mes:comparar YYYY-MM` | Gerar ou retomar só o diff | Bases atual e anterior com os mesmos ZIPs no inventário |
+| `mes:publicar YYYY-MM` | Publicar a base como um GitHub Release | Base SQLite finalizada, `zstd` e `gh` autenticado |
 | `mes:compactar YYYY-MM` | Arquivar em Zstd e **remover a pasta original** | Base que já não será usada no próximo diff |
 | `base:importar ZIPS [DESTINO]` | Importar arquivos locais para SQLite | Pasta com ZIPs da mesma publicação |
 | `base:validar ZIPS [DESTINO]` | Conferir a carga com os dados de origem | ZIPs originais e base importada |
@@ -105,6 +106,24 @@ mise run base:integridade 2023-09
 ```
 
 A validação de `mes:processar` confere esquemas, contagens e amostras de CSV da carga, executa `PRAGMA quick_check` apenas em `diff.sqlite` e reconcilia inclusões e exclusões do diff com os totais das duas competências. Só então a tarefa remove os ZIPs que preparou e validou. Bases anteriores já completas são reaproveitadas. O diff fica em `sqlite/YYYY-MM/diff.sqlite`; a tabela `diff_progresso` permite retomar sua geração. O histórico de etapas em `sqlite/.monthly/` permite retomar inclusive uma limpeza interrompida, sem repetir o download.
+
+## Publicar uma competência no GitHub
+
+```bash
+mise run mes:publicar 2025-02
+```
+
+A tarefa publica a tag `cnpj-YYYY-MM` no repositório GitHub do projeto. Ela prepara as dez tabelas SQLite, o bitmap quando disponível e o diff quando concluído para a competência anterior. O manifesto lista o tamanho, a contagem de linhas e a ordem das partes. A publicação começa em rascunho e só é concluída após conferir o tamanho e o SHA-256 de todos os anexos no GitHub. Em caso de falha, execute o comando novamente para reutilizar anexos já conferidos no rascunho. Um release publicado é reaproveitado.
+
+Para preparar os anexos localmente, use `mise run mes:publicar 2025-02 --preparar`. A tarefa imprime a pasta em `tmp/` com os arquivos prontos e preserva os SQLite de origem.
+
+| Tamanho original de `estabelecimentos.sqlite` | Nível Zstd |
+| --- | ---: |
+| Até 8 GiB | 3 |
+| Acima de 8 GiB até 10 GiB | 5 |
+| Acima de 10 GiB | 7 |
+
+As demais tabelas usam nível 3. A tarefa calcula a quantidade de partes pelo tamanho **após a compressão**. Cada anexo tem no máximo **1.916.238.762 bytes**, o tamanho aceito para cada parte do release de janeiro de 2025. As partes ficam equilibradas e recebem nomes como `estabelecimentos.sqlite.zst.part1of2` e `estabelecimentos.sqlite.zst.part2of2`.
 
 ## Desempenho e diagnóstico
 

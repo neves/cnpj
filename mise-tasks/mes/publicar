@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Publica a competência como um GitHub Release com anexos verificados"
+#USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+#USAGE flag "--preparar" help="Gera os anexos localmente sem acessar o GitHub"
+set -euo pipefail
+export LC_ALL=C
+root=$(realpath "$(dirname "$(realpath "$0")")/../..")
+if [[ ${1:-} == --preparar && $# == 2 ]]; then
+  set -- "$2" "$1"
+fi
+month=${1:-}
+if [[ ! $month =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
+  echo "Uso: mise run mes:publicar YYYY-MM [--preparar]" >&2
+  exit 1
+fi
+mkdir -p "$root/sqlite/.monthly"
+exec 9>>"$root/sqlite/.monthly/lock"
+flock -n 9
+exec 8<"$root/sqlite/$month"
+flock -n 8
+cd "$root"
+exec bun "$root/lib/cnpj-release.ts" "$@"

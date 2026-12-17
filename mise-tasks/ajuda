@@ -30,6 +30,7 @@ Operações independentes
   mise run raizes:consultar sqlite/2025-03/cnpj.bitmap 12345678
 
 Arquivamento opcional
+  mise run mes:publicar 2025-02    Publica os SQLite em um GitHub Release
   mise run mes:compactar 2025-02
   Verifica a cópia e REMOVE a pasta original. Aguarde o diff do mês seguinte.
 
