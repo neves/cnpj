@@ -26,6 +26,17 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
   try {
     for (const folder of ["mise-tasks", "lib"])
       await cp(join(root, folder), join(project, folder), { recursive: true });
+    function status() {
+      const result = Bun.spawnSync([
+        "bun",
+        join(project, "mise-tasks/mes/status.ts"),
+        "2024-01",
+      ]);
+      if (result.exitCode) throw new Error(result.stderr.toString());
+      return result.stdout.toString();
+    }
+    expect(status()).toContain("mise run mes:processar 2024-01");
+    expect(readdirSync(project).sort()).toEqual(["lib", "mise-tasks"]);
     for (const month of ["2023-12", "2024-01"]) {
       const release = join(mirror, `${month}-15`);
       await mkdir(release, { recursive: true });
@@ -90,7 +101,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     delete env.CNPJ_DOWNLOAD_JOBS;
     const runMonth = async (jobs?: string) => {
       const child = Bun.spawn(
-        ["bun", join(project, "mise-tasks/monthly-cnpj.ts"), "2024-01"],
+        ["bun", join(project, "mise-tasks/mes/processar.ts"), "2024-01"],
         {
           cwd: project,
           env: jobs === undefined ? env : { ...env, CNPJ_DOWNLOAD_JOBS: jobs },
@@ -108,7 +119,8 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     const target = join(project, "sqlite/2024-01/diff.sqlite");
     await mkdir(join(project, "sqlite/2024-01"), { recursive: true });
     await writeFile(target, "broken");
-    const checker = join(project, "mise-tasks/check-cnpj.ts");
+    expect(status()).toContain("erro de leitura de diff.sqlite");
+    const checker = join(project, "mise-tasks/base/validar.ts");
     const original = await Bun.file(checker).text();
     const state = join(project, "sqlite/.monthly");
     const receipt = Bun.file(join(state, "2023-12.validated.json"));
@@ -164,6 +176,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     server.stop();
     server = undefined;
     await rm(target);
+    expect(status()).toContain("mise run mes:processar 2024-01");
     const result = await runMonth();
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("via hash index");
@@ -175,6 +188,13 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     ).toEqual([`quick_check: ${target}`]);
     expect(result.exitCode).toBe(0);
     expect(await Bun.file(importing).exists()).toBe(false);
+    const report = status();
+    expect(report).toContain("Base anterior (2023-12): importada");
+    expect(report).toContain("Validação mensal: confirmada");
+    expect(report).toContain("Diff: concluído (10/10 tabelas), validado");
+    expect(report).toContain("Índice SQL de sócios: presente");
+    expect(report).toContain("Bitmap: presente");
+    expect(report).not.toContain("mise run");
     using diff = new Database(target, { readonly: true });
     expect(diff.query("select count(*) n from diff_progresso").get()).toEqual({
       n: 10,
@@ -221,19 +241,15 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     );
     const interrupted = await runMonth();
     expect(interrupted.exitCode).not.toBe(0);
+    expect(status()).toContain("Diff: parcial");
+    expect(status()).toContain("mise run mes:processar 2024-01");
     expect(await Bun.file(target).exists()).toBe(true);
-    expect(
-      partialDb
-        .query("select tabela from diff_progresso")
-        .all()
-        .map((x: any) => x.tabela),
-    ).toContain("estabelecimentos");
-    expect(
-      partialDb
-        .query("select tabela from diff_progresso")
-        .all()
-        .map((x: any) => x.tabela),
-    ).not.toContain("socios");
+    const completed = partialDb
+      .query<{ tabela: string }, []>("select tabela from diff_progresso")
+      .all()
+      .map((row) => row.tabela);
+    expect(completed).toContain("estabelecimentos");
+    expect(completed).not.toContain("socios");
     partialDb.exec("drop trigger stop");
     partialDb.close();
     const resumed = await runMonth();
@@ -256,7 +272,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     );
     const repeated = Bun.spawnSync([
       "bun",
-      join(project, "mise-tasks/transform-cnpj.ts"),
+      join(project, "mise-tasks/base/transformar.ts"),
       dir,
     ]);
     expect(repeated.exitCode).toBe(0);
@@ -269,7 +285,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     const check = () =>
       Bun.spawnSync([
         "bun",
-        join(project, "mise-tasks/quick-check-cnpj.ts"),
+        join(project, "mise-tasks/base/integridade.ts"),
         "2024-01",
       ]);
     const good = check();
@@ -281,6 +297,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     const bytes = Buffer.from(await Bun.file(companies).bytes());
     bytes.writeUInt32BE(bytes.readUInt32BE(36) + 1, 36);
     await Bun.write(companies, bytes);
+    expect(status()).toContain("origens alteradas");
     const bad = check();
     expect(bad.exitCode).not.toBe(0);
     expect(bad.stderr.toString()).toContain(companies);

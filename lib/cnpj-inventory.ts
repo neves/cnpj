@@ -55,7 +55,7 @@ export function inventory(db: Database, schema: "main" | "atual") {
         .get())
   )
     throw new Error(
-      `Snapshot ${schema} needs transform v6; run mise-tasks/transform-cnpj.ts first`,
+      `Snapshot ${schema} needs transform v6; run mise run base:transformar first`,
     );
   if (transformed) {
     counts.set("empresas", (counts.get("empresas") ?? 0) - transformed.removed);

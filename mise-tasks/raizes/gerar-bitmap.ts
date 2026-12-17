@@ -1,13 +1,16 @@
 #!/usr/bin/env bun
+//MISE description="Gera cnpj.bitmap a partir de empresas.sqlite"
+//MISE alias="export-cnpj-bitmap"
+//USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 import { Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 const args = Bun.argv.slice(2);
 if (args.length !== 1 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(args[0]))
-  throw new Error("Usage: mise run export-cnpj-bitmap YYYY-MM");
+  throw new Error("Usage: mise run raizes:gerar-bitmap YYYY-MM");
 const month = args[0];
-const project = resolve(import.meta.dir, "..");
+const project = resolve(import.meta.dir, "../..");
 const source = join(project, "sqlite", month, "empresas.sqlite");
 const output = join(project, "sqlite", month, "cnpj.bitmap");
 const bits = Buffer.alloc(100_000_000 / 8);

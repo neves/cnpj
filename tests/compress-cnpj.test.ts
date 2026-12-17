@@ -8,8 +8,8 @@ async function fixture(run: (root: string, src: string, dest: string) => Promise
   const src = join(root, "sqlite/2023-09");
   try {
     await mkdir(join(src, ".diff-index"), { recursive: true });
-    await mkdir(join(root, "mise-tasks"));
-    await copyFile(join(import.meta.dir, "../mise-tasks/compress-cnpj"), join(root, "mise-tasks/compress-cnpj"));
+    await mkdir(join(root, "mise-tasks/mes"), { recursive: true });
+    await copyFile(join(import.meta.dir, "../mise-tasks/mes/compactar"), join(root, "mise-tasks/mes/compactar"));
     await writeFile(join(src, "empresas.sqlite"), "empresa".repeat(1000));
     await run(root, src, join(root, "sqlite/compressed/2023-09"));
   } finally {
@@ -18,7 +18,7 @@ async function fixture(run: (root: string, src: string, dest: string) => Promise
 }
 
 function compress(root: string, path = Bun.env.PATH, level?: string) {
-  return Bun.spawnSync(["bash", "mise-tasks/compress-cnpj", "2023-09"], {
+  return Bun.spawnSync(["bash", "mise-tasks/mes/compactar", "2023-09"], {
     cwd: root, env: { ...Bun.env, PATH: path, CNPJ_ZSTD_LEVEL: level },
   });
 }

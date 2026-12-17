@@ -1,3 +1,20 @@
+import { resolve } from "node:path";
+import { archiveTable } from "./cnpj-inventory.ts";
+
+export function discover(dir: string) {
+  const jobs = [];
+  for (const archive of [
+    ...new Bun.Glob("*.[zZ][iI][pP]").scanSync(dir),
+  ].sort()) {
+    const table = archiveTable(archive);
+    const path = resolve(dir, archive);
+    for (const { id, member, size, crc } of listArchive(path))
+      jobs.push({ archive, path, table, id, member, size, crc });
+  }
+  if (!jobs.length) throw new Error("No ZIP members found in " + dir);
+  return jobs;
+}
+
 export type ArchiveMember = {
   id: number;
   member: string;

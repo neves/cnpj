@@ -1,7 +1,11 @@
 #!/usr/bin/env bun
+//MISE description="Importador alternativo em Bun com leitura nativa de ZIP"
+//MISE alias="import-cnpj-native"
+//USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
+//USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
 import { resolve } from "node:path";
-import { archiveTable, type Batch, runImport } from "../lib/cnpj-import.ts";
-import { memberText, zipMembers } from "../lib/cnpj-zip.ts";
+import { archiveTable, type Batch, runImport } from "../../lib/cnpj-import.ts";
+import { memberText, zipMembers } from "../../lib/cnpj-zip.ts";
 
 async function discover(dir: string) {
   const jobs = [];

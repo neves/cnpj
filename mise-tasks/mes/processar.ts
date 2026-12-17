@@ -1,28 +1,35 @@
 #!/usr/bin/env bun
-import { indexedRowCount } from "../lib/cnpj-hash.ts";
-import { quickCheck } from "../lib/cnpj-snapshot.ts";
-import type { layouts } from "../lib/cnpj-layout.ts";
+//MISE description="Prepara dois meses, valida o diff e remove os ZIPs usados"
+//MISE alias="monthly-cnpj"
+//USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+import { indexedRowCount } from "../../lib/cnpj-hash.ts";
+import { quickCheck } from "../../lib/cnpj-snapshot.ts";
+import {
+  type ValidationReceipt,
+  type DiffReceipt,
+  readJson,
+  previousMonth,
+  snapshotFiles,
+  snapshotStamp,
+  stamp,
+} from "../../lib/cnpj-month.ts";
+import { layouts } from "../../lib/cnpj-layout.ts";
 import { Database } from "bun:sqlite";
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 
-const root = resolve(import.meta.dir, "..");
-const tasks = import.meta.dir;
+const root = resolve(import.meta.dir, "../..");
+const tasks = join(root, "mise-tasks");
 const stateDir = join(root, "sqlite/.monthly");
 const mirror = (
   Bun.env.CNPJ_MIRROR_URL ??
   "https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos"
 ).replace(/\/$/, "");
-const tables = new Set(
-  "cnaes empresas estabelecimentos motivos municipios naturezas paises qualificacoes simples socios".split(
-    " ",
-  ),
-);
+const tables = new Set(Object.keys(layouts));
 const args = Bun.argv.slice(2);
-const validMonth = (s: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 
 function run(args: string[], cwd = root, input?: string) {
   const result = Bun.spawnSync(args, {
@@ -38,9 +45,6 @@ function run(args: string[], cwd = root, input?: string) {
   if (result.exitCode !== 0)
     throw new Error(`Command failed (${result.exitCode}): ${args.join(" ")}`);
 }
-async function readJson(path: string): Promise<any | null> {
-  return (await Bun.file(path).exists()) ? Bun.file(path).json() : null;
-}
 async function saveJson(path: string, data: unknown) {
   await mkdir(join(path, ".."), { recursive: true });
   const temporary = path + ".new";
@@ -48,22 +52,6 @@ async function saveJson(path: string, data: unknown) {
   await rename(temporary, path);
 }
 const database = (month: string) => join(root, "sqlite", month);
-const snapshotFiles = (dir: string) =>
-  [...tables, "_cnpj_import"].sort().map((t) => join(dir, `${t}.sqlite`));
-async function stamp(path: string) {
-  const s = await stat(path);
-  return [s.dev, s.ino, s.size, Math.round(s.mtimeMs * 1_000_000)];
-}
-async function snapshotStamp(dir: string) {
-  return Object.fromEntries(
-    await Promise.all(
-      snapshotFiles(dir).map(async (p) => [
-        p.split("/").at(-1),
-        await stamp(p),
-      ]),
-    ),
-  );
-}
 function open(path: string) {
   return new Database(path, { readonly: true });
 }
@@ -117,8 +105,8 @@ function links(html: string) {
 }
 async function release(month: string) {
   const path = join(stateDir, `${month}.release.json`);
-  const saved = await readJson(path);
-  if (saved) return saved as { url: string; files: string[] };
+  const saved = await readJson<{ url: string; files: string[] }>(path);
+  if (saved) return saved;
   const days = links(await listing(`${mirror}/`))
     .filter((x) => new RegExp(`^${month}-[0-9]{2}/$`).test(x))
     .sort();
@@ -205,7 +193,9 @@ async function prepare(month: string, baseline = false) {
   const importing = join(stateDir, `${month}.importing`);
   // Interrupted imports may have a premature receipt from an older transformer.
   const interrupted = await Bun.file(importing).exists();
-  const verified = interrupted ? undefined : await readJson(receipt);
+  const verified = interrupted
+    ? undefined
+    : await readJson<ValidationReceipt>(receipt);
   const exists = await Promise.all(
     snapshotFiles(dir).map((p) => Bun.file(p).exists()),
   );
@@ -223,7 +213,7 @@ async function prepare(month: string, baseline = false) {
       .query("SELECT 1 FROM _cnpj_transform WHERE version=8")
       .get();
     if (transformed) return verified;
-    run(["bun", join(tasks, "transform-cnpj.ts"), dir]);
+    run(["bun", join(tasks, "base/transformar.ts"), dir]);
     using updated = open(join(dir, "_cnpj_import.sqlite"));
     await checkBaselineCounts(dir, totals(updated));
     verified.database = await snapshotStamp(dir);
@@ -248,7 +238,7 @@ async function prepare(month: string, baseline = false) {
       } finally {
         writer.close();
       }
-      run(["bun", join(tasks, "transform-cnpj.ts"), dir]);
+      run(["bun", join(tasks, "base/transformar.ts"), dir]);
       using checked = open(join(dir, "_cnpj_import.sqlite"));
       await checkBaselineCounts(dir, totals(checked));
       const done = { database: await snapshotStamp(dir), zips: {} };
@@ -265,13 +255,15 @@ async function prepare(month: string, baseline = false) {
   if (extras.length)
     throw new Error(`Unexpected ZIPs in ${zipDir}: ${extras.join(", ")}`);
   await downloadAll(inventory, zipDir);
-  run([join(tasks, "import-cnpj-bash"), zipDir, dir]);
-  run(["bun", join(tasks, "check-cnpj.ts"), "--indexed-counts", zipDir, dir]);
+  run(["bash", join(tasks, "base/importar"), zipDir, dir]);
+  run(["bun", join(tasks, "base/validar.ts"), "--indexed-counts", zipDir, dir]);
   const out = {
     database: await snapshotStamp(dir),
     zips: Object.fromEntries(
       await Promise.all(
-        inventory.files.map(async (n) => [n, await stamp(join(zipDir, n))]),
+        inventory.files.map(
+          async (n) => [n, await stamp(join(zipDir, n))] as const,
+        ),
       ),
     ),
   };
@@ -306,11 +298,8 @@ async function validateDiff(path: string, previous: string, current: string) {
   if (JSON.stringify(actual) !== JSON.stringify(expected))
     throw new Error("Diff counts do not reconcile with snapshots");
 }
-async function cleanup(month: string, verified: any) {
-  for (const [name, original] of Object.entries(verified.zips ?? {}) as [
-    string,
-    number[],
-  ][]) {
+async function cleanup(month: string, verified: ValidationReceipt) {
+  for (const [name, original] of Object.entries(verified.zips ?? {})) {
     const path = join(root, "tmp/zips", month, name);
     if (await Bun.file(path).exists()) {
       if (JSON.stringify(await stamp(path)) !== JSON.stringify(original))
@@ -324,33 +313,28 @@ async function cleanup(month: string, verified: any) {
       zips: {},
     });
 }
-async function monthly(month: string) {
-  const previous = new Date(`${month}-01T00:00:00Z`);
-  previous.setUTCDate(0);
-  const prev = `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, "0")}`;
+async function monthly(month: string, prev: string) {
   const target = join(database(month), "diff.sqlite");
   const old = await prepare(prev, true),
     current = await prepare(month);
   // The diff can restore missing company bitmaps from the hash indexes.
   const receipt = join(stateDir, `${month}.diff.json`),
-    saved = await readJson(receipt);
+    saved = await readJson<DiffReceipt>(receipt);
   const sources = [old.database, current.database];
   const targetExists = await Bun.file(target).exists();
-  if (
-    !(
-      targetExists &&
-      saved &&
-      JSON.stringify(saved.sources) === JSON.stringify(sources) &&
-      JSON.stringify(saved.diff) === JSON.stringify(await stamp(target))
-    )
-  ) {
+  if (!(
+    targetExists &&
+    saved &&
+    JSON.stringify(saved.sources) === JSON.stringify(sources) &&
+    JSON.stringify(saved.diff) === JSON.stringify(await stamp(target))
+  )) {
     if (
       targetExists &&
       saved &&
       JSON.stringify(saved.sources) !== JSON.stringify(sources)
     )
       throw new Error(`Existing diff has different inputs: ${target}`);
-    run(["bun", join(tasks, "diff-cnpj.ts"), month]);
+    run(["bun", join(tasks, "mes/comparar.ts"), month]);
     await validateDiff(target, prev, month);
     await saveJson(receipt, { sources, diff: await stamp(target) });
   }
@@ -359,7 +343,7 @@ async function monthly(month: string) {
   console.log(`Validated ${database(month)} and ${target}`);
 }
 if (args.includes("--help")) {
-  console.log("Usage: mise run monthly-cnpj YYYY-MM");
+  console.log("Usage: mise run mes:processar YYYY-MM");
   process.exit(0);
 }
 const downloadJobs = Bun.env.CNPJ_DOWNLOAD_JOBS ?? "8";
@@ -368,7 +352,9 @@ if (!/^[1-9]\d*$/.test(downloadJobs) || Number(downloadJobs) > 2147483647)
     "CNPJ_DOWNLOAD_JOBS must be an integer between 1 and 2147483647",
   );
 const month = args.at(-1);
-if (!month || !validMonth(month)) throw new Error("expected YYYY-MM");
+if (!month || args.length !== (args[0] === "--locked" ? 2 : 1))
+  throw new Error("Uso: mise run mes:processar YYYY-MM");
+const prev = previousMonth(month);
 await mkdir(stateDir, { recursive: true });
 if (!args.includes("--locked")) {
   // Timestamp the entire locked workflow, including shell and SQLite output.
@@ -401,4 +387,4 @@ if (!args.includes("--locked")) {
   }
   const [code] = await once(child, "close");
   process.exitCode = code ?? 1;
-} else await monthly(month);
+} else await monthly(month, prev);

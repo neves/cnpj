@@ -1,18 +1,116 @@
 # CNPJs
 
-- https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj
-- https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9
-- https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9/cnpj.tar.gz
-- [Espelho da Casa dos Dados — maio de 2023](https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos/2023-05-16/)
+## Por onde começar
 
+Execute os comandos na raiz do projeto. Use o ano e o mês da publicação no formato `YYYY-MM`.
+
+```bash
+mise run ajuda                  # Mostra a ordem das tarefas e os pré-requisitos
+mise run mes:status 2025-03     # Consulta o que já existe e sugere o próximo passo
+mise run mes:processar 2025-03  # Inicia ou retoma o fluxo mensal completo
 ```
-curl -X PROPFIND https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9/2026-02/ | xmllint --format - > 2026-02.xml
-unzip '*.zip' -d csv
+
+**Para processar um mês, basta executar `mes:processar`.** Se o processo parar, repita o mesmo comando. Depois de validar a comparação, a rotina remove os ZIPs usados nas cargas que preparou. Para conservar os arquivos de origem, use a [carga manual](#carga-manual-com-zips-locais).
+
+Use `mise tasks` para listar os comandos e `mise run base:validar --help` para ver um exemplo de ajuda por tarefa. Os nomes antigos continuam disponíveis como aliases de `mise run`. Se um script chama os arquivos diretamente, atualize o caminho para a nova subpasta de `mise-tasks/`.
+
+### Ordem de execução
+
+```text
+mes:processar 2025-03
+├── Prepara ou reaproveita 2025-02 e depois 2025-03
+│   └── Para cada carga nova
+│       ├── Baixa os ZIPs e confere os CRCs
+│       ├── base:importar
+│       │   ├── Importa os CSVs no SQLite
+│       │   ├── base:transformar (conversão, deduplicação, hashes e bitmap quando possível)
+│       │   └── Cria o índice de sócios
+│       └── base:validar (confere a base com os ZIPs)
+├── mes:comparar 2025-03 (fevereiro → março)
+├── Valida o diff
+└── Remove os ZIPs registrados para limpeza
 ```
 
-Os importadores Bash e Bun gravam uma pasta por competência. Por exemplo, `mise-tasks/import-cnpj-bash tmp/zips/2023-05` cria `sqlite/2023-05/`. Cada tabela tem seu próprio arquivo, como `empresas.sqlite`, `estabelecimentos.sqlite` e `cnaes.sqlite`. Os índices ficam no arquivo da respectiva tabela. O arquivo `_cnpj_import.sqlite` guarda as contagens, os CRCs e os pontos de retomada dos ZIPs. O segundo argumento do importador permite escolher outra pasta de destino. A primeira transação registra o inventário completo. Para retomar a carga, mantenha os mesmos ZIPs. Se a publicação mudou, use outra pasta de destino.
+O TypeScript decide quais etapas executar com base nos arquivos e nos registros de retomada. Por isso, `mise tasks deps` não mostra as etapas internas. Consulte `mise run ajuda` para ver o fluxo.
 
-Na transformação v6, as colunas de dados ficam sem tipo declarado. Os dois importadores usam as expressões SQL de `lib/cnpj-layout.ts` para definir o tipo de cada valor. Chaves numéricas e datas ficam como inteiros. CNPJs alfanuméricos permanecem como texto, mesmo quando parecem números em notação científica. Em consultas, use parâmetros inteiros para as chaves numéricas, por exemplo `cnpj_basico = 123`. No Simples, `S` vira 1 e `N` vira 0. Outros valores permanecem intactos.
+### Como interpretar o status
+
+`mes:status` consulta os arquivos locais, os manifestos, os registros em `sqlite/.monthly/` e o progresso por tabela em `diff.sqlite`. Não baixa, cria, corrige ou remove arquivos. A presença dos ZIPs, índices de hash e bitmap não garante sua integridade. A consulta não recalcula hashes nem verifica os CRCs.
+
+Uma comparação pode estar concluída sem ter passado pela validação mensal. A execução manual de `base:validar` também não grava o recibo de `mes:processar`. Se as origens do diff mudarem, preserve o comparativo e o recibo antigos antes de gerar outro.
+
+> **Dezembro de 2024** — A partição 3 de estabelecimentos está ausente por decisão do projeto. O arquivo `Estabelecimentos3.zip` disponível contém dados de outubro (`D41012`). Não o inclua em uma nova carga de dezembro. O status alerta se o manifesto registrar esse arquivo, inclusive quando dezembro for a base anterior. Os importadores leem os ZIPs da pasta informada. Para uma carga manual, use uma pasta com apenas os arquivos válidos. A comparação exige a mesma cobertura de ZIPs nos dois manifestos.
+
+### Carga manual com ZIPs locais
+
+Use esta sequência para importar uma publicação já baixada. O exemplo pressupõe que a base de fevereiro já existe em `sqlite/2025-02/`. Caso contrário, importe e valide fevereiro antes de comparar.
+
+```bash
+mise run base:importar tmp/zips/2025-03
+mise run base:validar tmp/zips/2025-03
+mise run mes:comparar 2025-03
+```
+
+A importação inclui a transformação. A validação padrão confere o esquema, as contagens e amostras dos CSVs. Para conferir todos os valores, use `mise run base:validar --full tmp/zips/2025-03`. A comparação isolada grava ou retoma `sqlite/2025-03/diff.sqlite` e preserva os ZIPs.
+
+### Qual tarefa usar
+
+| Tarefa | Quando usar | O que precisa existir |
+| --- | --- | --- |
+| `ajuda` | Consultar a sequência de comandos | Apenas o projeto |
+| `mes:status YYYY-MM` | Consultar o progresso local | Apenas o projeto |
+| `mes:processar YYYY-MM` | Processar ou retomar um mês | Acesso ao espelho para publicações pendentes |
+| `mes:comparar YYYY-MM` | Gerar ou retomar só o diff | Bases atual e anterior com os mesmos ZIPs no inventário |
+| `mes:compactar YYYY-MM` | Arquivar em Zstd e **remover a pasta original** | Base que já não será usada no próximo diff |
+| `base:importar ZIPS [DESTINO]` | Importar arquivos locais para SQLite | Pasta com ZIPs da mesma publicação |
+| `base:validar ZIPS [DESTINO]` | Conferir a carga com os dados de origem | ZIPs originais e base importada |
+| `base:integridade YYYY-MM` | Verificar a estrutura SQLite sem os ZIPs | Manifesto e dez bancos da competência |
+| `base:transformar PASTA` | Migrar ou finalizar uma base existente | Pasta SQLite, por exemplo `sqlite/2025-03` |
+| `raizes:exportar-txt YYYY-MM` | Exportar raízes para `exports/cnpj-basico-YYYY-MM.txt` | `empresas.sqlite` com raízes numéricas |
+| `raizes:gerar-bitmap YYYY-MM` | Recriar o bitmap diretamente da base | `empresas.sqlite` com raízes numéricas |
+| `raizes:consultar BITMAP CNPJ` | Consultar uma raiz ou um CNPJ numérico | Arquivo `cnpj.bitmap` |
+| `dev:importar-bun ZIPS [DESTINO]` | Testar o importador Bun com unzip | Pasta de ZIPs |
+| `dev:importar-bun-nativo ZIPS [DESTINO]` | Testar a leitura nativa de ZIPs em Bun | Pasta de ZIPs |
+
+As tarefas `dev:*` são alternativas a `base:importar`. Use um destino separado para comparar as implementações. A verificação de integridade, a exportação em TXT e a compactação são opcionais.
+
+## Processar um mês completo
+
+```bash
+mise run mes:processar 2023-07
+```
+
+O fluxo mensal requer Mise, Bash, Bun, aria2c (pacote aria2), flock, unzip, iconv e o CLI sqlite3 com suporte a `.import --colsep`. Para compactar, instale também o Zstandard (`zstd`).
+
+O prefixo `[HH:MM:SS]` em cada linha indica o tempo decorrido desde o início da execução, inclusive durante o download e os subprocessos. Ao retomar, o contador reinicia.
+
+A tarefa localiza a publicação datada de julho no espelho Casa dos Dados, baixa os ZIPs em `tmp/zips/2023-07/`, importa as tabelas em `sqlite/2023-07/`, cria o índice secundário de sócios e as chaves primárias de empresas, estabelecimentos e Simples, gera `sqlite/2023-07/cnpj.bitmap` e grava o diff de junho para julho em `sqlite/2023-07/diff.sqlite`. Se faltar a base de junho, prepara também essa competência como base de comparação. Um espelho alternativo com a mesma estrutura pode ser configurado com `CNPJ_MIRROR_URL`.
+
+Por padrão, o `aria2c` baixa até oito ZIPs em paralelo, com uma conexão por arquivo. Para ajustar o limite, defina `CNPJ_DOWNLOAD_JOBS` com um inteiro positivo.
+
+```bash
+CNPJ_DOWNLOAD_JOBS=16 mise run mes:processar 2023-07
+```
+
+A importação só começa depois que todos os ZIPs passam pela verificação de CRC. Para retomar, repita o mesmo comando. A tarefa reaproveita os ZIPs válidos e retoma os downloads parciais quando o servidor permite. Mantenha os arquivos `.zip.part` e `.zip.part.aria2` na pasta de download.
+
+A importação salva uma transação por arquivo, os índices são criados individualmente e o diff salva uma transação por tabela em `sqlite/2023-07/diff.sqlite`. Um bloqueio impede duas execuções mensais simultâneas de disputarem os mesmos arquivos.
+
+A validação mensal reaproveita as contagens obtidas durante a criação dos índices de hash, inclusive as ocorrências repetidas de sócios. A opção `--indexed-counts` de `base:validar` exige que a assinatura do índice corresponda ao arquivo atual para usar essa contagem. Sem índice correspondente, na execução manual padrão ou com `--full`, o validador conta as linhas diretamente.
+
+Para verificar a integridade estrutural do manifesto e dos dez bancos de dados de uma competência, execute a tarefa abaixo. Ela abre os arquivos em modo somente leitura e independe dos ZIPs. Como essa verificação é manual, a rotina mensal pode deixar de detectar corrupção estrutural nas bases de origem.
+
+```bash
+mise run base:integridade 2023-09
+```
+
+A validação de `mes:processar` confere esquemas, contagens e amostras de CSV da carga, executa `PRAGMA quick_check` apenas em `diff.sqlite` e reconcilia inclusões e exclusões do diff com os totais das duas competências. Só então a tarefa remove os ZIPs que preparou e validou. Bases anteriores já completas são reaproveitadas. O diff fica em `sqlite/YYYY-MM/diff.sqlite`; a tabela `diff_progresso` permite retomar sua geração. O histórico de etapas em `sqlite/.monthly/` permite retomar inclusive uma limpeza interrompida, sem repetir o download.
+
+## Importação, transformação e armazenamento
+
+Os importadores Bash e Bun gravam uma pasta por competência. Por exemplo, `mise run base:importar tmp/zips/2023-05` cria `sqlite/2023-05/`. Cada tabela tem seu próprio arquivo, como `empresas.sqlite`, `estabelecimentos.sqlite` e `cnaes.sqlite`. Os índices ficam no arquivo da respectiva tabela. O arquivo `_cnpj_import.sqlite` guarda as contagens, os CRCs e os pontos de retomada dos ZIPs. O segundo argumento do importador permite escolher outra pasta de destino. A primeira transação registra o inventário completo. Para retomar a carga, mantenha os mesmos ZIPs. Se a publicação mudou, use outra pasta de destino.
+
+Na transformação v6, as colunas de dados ficam sem tipo declarado. Os importadores usam as expressões SQL de `lib/cnpj-layout.ts` para definir o tipo de cada valor. Chaves numéricas e datas ficam como inteiros. CNPJs alfanuméricos permanecem como texto, mesmo quando parecem números em notação científica. Em consultas, use parâmetros inteiros para as chaves numéricas, por exemplo `cnpj_basico = 123`. No Simples, `S` vira 1 e `N` vira 0. Outros valores permanecem intactos.
 
 CEP, DDD, telefone, fax, número de endereço, porte, situação cadastral, identificadores de matriz e de sócio e faixa etária passam a inteiros quando a conversão de volta para texto reproduz o original. Assim, `'123'` vira 123 e `'0123'`, `'0000'`, `''` e `'S/N'` continuam como texto. Nomes e descrições sempre preservam o texto.
 
@@ -24,7 +122,7 @@ O manifesto registra em `_cnpj_removed` a raiz, as posições originais das linh
 
 Na transformação v5, `estabelecimentos` passa a usar `WITHOUT ROWID` com chave primária `(cnpj_basico, cnpj_ordem, cnpj_dv)`. A importação preserva a ordem original até comparar as 30 colunas das linhas com a mesma chave. Se forem idênticas após a conversão, fica a primeira. A tabela `_cnpj_estabelecimentos_removed` do manifesto registra a chave e os números das linhas removidas e mantidas. Se houver valores divergentes, a transformação interrompe a reconstrução e preserva os registros para análise. O validador busca os estabelecimentos pelo CNPJ completo. A [ADR 0001](docs/adr/0001-chave-de-estabelecimentos.md) explica a escolha da chave e como ela afeta o diff mensal.
 
-Para autorizar a comparação com uma competência anterior, execute `bun mise-tasks/transform-cnpj.ts DIRETÓRIO` com `CNPJ_ESTABLISHMENT_BASELINE` apontando para o arquivo `estabelecimentos.sqlite` da competência de referência. Para cada CNPJ em conflito, a transformação mantém a única linha que difere da referência quando todas as demais coincidem com ela. A auditoria registra `approved_conflict=1` para cada cópia descartada pela regra.
+Para autorizar a comparação com uma competência anterior, execute `mise run base:transformar DIRETÓRIO` com `CNPJ_ESTABLISHMENT_BASELINE` apontando para o arquivo `estabelecimentos.sqlite` da competência de referência. Para cada CNPJ em conflito, a transformação mantém a única linha que difere da referência quando todas as demais coincidem com ela. A auditoria registra `approved_conflict=1` para cada cópia descartada pela regra.
 
 Com `CNPJ_ESTABLISHMENT_LATEST_STATUS=1`, quando todas as linhas do CNPJ diferem da referência, a transformação mantém a linha com a data de situação cadastral mais recente. A decisão exige datas preenchidas e uma única linha com a maior data. A coluna `resolution` registra qual regra resolveu o conflito.
 
@@ -43,7 +141,7 @@ Defina `SQLITE_TMPDIR` em um disco com espaço disponível. A mudança de arquiv
 Repetir a transformação preserva os tamanhos originais de referência e mantém o manifesto intacto quando os dados e as métricas permanecem iguais. Para aplicar a transformação a uma pasta já importada, execute o comando abaixo.
 
 ```bash
-SQLITE_TMPDIR="$PWD/sqlite" bun mise-tasks/transform-cnpj.ts sqlite/2023-07
+SQLITE_TMPDIR="$PWD/sqlite" mise run base:transformar sqlite/2023-07
 ```
 
 Para cruzar tabelas da mesma competência, abra `sqlite/2023-05/empresas.sqlite` na raiz do projeto e anexe o outro arquivo à conexão:
@@ -56,45 +154,15 @@ JOIN regime.simples AS s USING (cnpj_basico)
 WHERE e.cnpj_basico = 0;
 ```
 
-## Processar um mês completo
-
-```bash
-mise run monthly-cnpj 2023-07
-```
-
-O prefixo `[HH:MM:SS]` em cada linha indica o tempo decorrido desde o início da execução, inclusive durante o download e os subprocessos. Ao retomar, o contador reinicia.
-
-A tarefa localiza a publicação datada de julho no espelho Casa dos Dados, baixa os ZIPs em `tmp/zips/2023-07/`, importa as tabelas em `sqlite/2023-07/`, cria o índice secundário de sócios e as chaves primárias de empresas, estabelecimentos e Simples, gera `sqlite/2023-07/cnpj.bitmap` e grava o diff de junho para julho em `sqlite/2023-07/diff.sqlite`. Se faltar a base de junho, prepara também essa competência como base de comparação. Um espelho alternativo com a mesma estrutura pode ser configurado com `CNPJ_MIRROR_URL`.
-
-Por padrão, o `aria2c` baixa até oito ZIPs em paralelo, com uma conexão por arquivo. Para ajustar o limite, defina `CNPJ_DOWNLOAD_JOBS` com um inteiro positivo.
-
-```bash
-CNPJ_DOWNLOAD_JOBS=16 mise run monthly-cnpj 2023-07
-```
-
-A importação só começa depois que todos os ZIPs passam pela verificação de CRC. Para retomar, repita o mesmo comando. A tarefa reaproveita os ZIPs válidos e retoma os downloads parciais quando o servidor permite. Mantenha os arquivos `.zip.part` e `.zip.part.aria2` na pasta de download.
-
-A importação salva uma transação por arquivo, os índices são criados individualmente e o diff salva uma transação por tabela em `sqlite/2023-07/diff.sqlite`. Um bloqueio impede duas execuções mensais simultâneas de disputarem os mesmos arquivos.
-
-A validação mensal reaproveita as contagens obtidas durante a criação dos índices de hash, inclusive as ocorrências repetidas de sócios. A opção `--indexed-counts` de `check-cnpj.ts` exige que a assinatura do índice corresponda ao arquivo atual para usar essa contagem. Sem índice correspondente, na execução manual padrão ou com `--full`, o validador conta as linhas diretamente.
-
-Para verificar a integridade estrutural do manifesto e dos dez bancos de dados de uma competência, execute a tarefa abaixo. Ela abre os arquivos em modo somente leitura e independe dos ZIPs. Como essa verificação é manual, a rotina mensal pode deixar de detectar corrupção estrutural nas bases de origem.
-
-```bash
-mise run quick-check-cnpj 2023-09
-```
-
-A validação confere esquemas, contagens e amostras de CSV da carga, executa `PRAGMA quick_check` apenas em `diff.sqlite` e reconcilia inclusões e exclusões do diff com os totais das duas competências. Só então a tarefa remove os ZIPs que preparou e validou. Bases anteriores já completas são reaproveitadas. O diff fica em `sqlite/YYYY-MM/diff.sqlite`; a tabela `diff_progresso` permite retomar sua geração. O histórico de etapas em `sqlite/.monthly/` permite retomar inclusive uma limpeza interrompida, sem repetir o download. Requer Bash, Bun, aria2c (pacote aria2), flock, unzip, iconv e o CLI sqlite3 com suporte a `.import --colsep`.
-
 ## Compactar uma competência
 
 ```bash
-mise run compress-cnpj 2023-05
+mise run mes:compactar 2023-05
 ```
 
-O comando **remove a pasta original** `sqlite/2023-05/` após verificar a cópia. Cada arquivo recebe o sufixo `.zst` em `sqlite/compressed/2023-05/`, com a mesma estrutura de subpastas, inclusive `.diff-index/`. O Zstandard usa múltiplas threads e nível 12 por padrão. Para acelerar a compactação, use `CNPJ_ZSTD_LEVEL=9 mise run compress-cnpj 2023-05`. O nível aceita inteiros de 1 a 19. Níveis menores priorizam a velocidade e podem gerar arquivos maiores. O terminal mostra o progresso, o tempo decorrido, os tamanhos e a economia percentual por arquivo e no total.
+O comando **remove a pasta original** `sqlite/2023-05/` após verificar a cópia. Cada arquivo recebe o sufixo `.zst` em `sqlite/compressed/2023-05/`, com a mesma estrutura de subpastas, inclusive `.diff-index/`. O Zstandard usa múltiplas threads e nível 12 por padrão. Para acelerar a compactação, use `CNPJ_ZSTD_LEVEL=9 mise run mes:compactar 2023-05`. O nível aceita inteiros de 1 a 19. Níveis menores priorizam a velocidade e podem gerar arquivos maiores. O terminal mostra o progresso, o tempo decorrido, os tamanhos e a economia percentual por arquivo e no total.
 
-Escolha um mês que já não seja necessário para o próximo diff. Feche os bancos e evite alterações durante a execução. A tarefa compartilha o bloqueio de `monthly-cnpj`, recusa destinos existentes e links simbólicos e compara cada arquivo descompactado byte a byte com o original antes da remoção. Reserve espaço para manter as duas cópias durante a verificação.
+Escolha um mês que já não seja necessário para o próximo diff. Feche os bancos e evite alterações durante a execução. A tarefa compartilha o bloqueio de `mes:processar`, recusa destinos existentes e links simbólicos e compara cada arquivo descompactado byte a byte com o original antes da remoção. Reserve espaço para manter as duas cópias durante a verificação.
 
 ## Fazer backup dos arquivos compactados no Google Drive
 
@@ -114,7 +182,7 @@ Após o backup, `rclone rmdirs` remove as subpastas vazias e a própria pasta `s
 Para comparar duas bases importadas, informe somente a competência final. A tarefa deduz o mês anterior e salva o comparativo em `sqlite/2023-06/diff.sqlite`:
 
 ```bash
-mise run diff-cnpj 2023-06
+mise run mes:comparar 2023-06
 ```
 
 Repita o mesmo comando para retomar um diff interrompido. O Bun valida os manifestos e controla uma transação por tabela. O SQLite anexa as origens em modo somente leitura e grava as diferenças diretamente com `INSERT INTO ... SELECT`.
@@ -150,12 +218,24 @@ Estabelecimentos são comparados pelo CNPJ completo, empresas e Simples pela rai
 
 ## Bitmap de raízes de CNPJ
 
-`mise run export-cnpj-bitmap 2023-06` lê `empresas.cnpj_basico` de `sqlite/2023-06/empresas.sqlite` e gera `sqlite/2023-06/cnpj.bitmap` diretamente, sem precisar do TXT. O arquivo tem 12.500.000 bytes, sem cabeçalho. Para a raiz numérica `n`, consulte a máscara `1 << (n % 8)` no byte `n // 8`.
+`mise run raizes:gerar-bitmap 2023-06` lê `empresas.cnpj_basico` de `sqlite/2023-06/empresas.sqlite` e gera `sqlite/2023-06/cnpj.bitmap` diretamente, sem precisar do TXT. O arquivo tem 12.500.000 bytes, sem cabeçalho. Para a raiz numérica `n`, consulte a máscara `1 << (n % 8)` no byte `n // 8`.
 
 Para verificar a presença de uma raiz ou CNPJ numérico completo no bitmap:
 
 ```bash
-mise run check-cnpj-bitmap sqlite/2023-06/cnpj.bitmap 12.345.678/0001-90
+mise run raizes:consultar sqlite/2023-06/cnpj.bitmap 12.345.678/0001-90
 ```
 
 A task aceita a raiz com oito dígitos ou o CNPJ com 14 dígitos, formatado ou sem pontuação. Retorna código 0 quando encontra a raiz, 1 quando não encontra e 2 para entrada inválida ou erro de arquivo.
+
+## Fontes dos dados
+
+- https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj
+- https://arquivos.receitafederal.gov.br/index.php/s/YggdBLfdninEJX9
+- https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9/cnpj.tar.gz
+- [Espelho da Casa dos Dados — maio de 2023](https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos/2023-05-16/)
+
+```
+curl -X PROPFIND https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9/2026-02/ | xmllint --format - > 2026-02.xml
+unzip '*.zip' -d csv
+```

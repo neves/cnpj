@@ -1,25 +1,27 @@
 #!/usr/bin/env bun
-//MISE description="Gera um SQLite com as diferenças entre duas competências do CNPJ"
-//USAGE arg "<month>" help="Competência final no formato YYYY-MM"
+//MISE description="Compara a base do mês com a anterior e grava diff.sqlite"
+//MISE alias="diff-cnpj"
+//USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 import { Database, constants } from "bun:sqlite";
 import { open, realpath, stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { hashIndex, type HashIndex } from "../lib/cnpj-hash.ts";
-import { compareTable, createDiffSchema } from "../lib/cnpj-diff.ts";
-import { layouts } from "../lib/cnpj-layout.ts";
-import { inventory } from "../lib/cnpj-inventory.ts";
+import { hashIndex, type HashIndex } from "../../lib/cnpj-hash.ts";
+import { compareTable, createDiffSchema } from "../../lib/cnpj-diff.ts";
+import { layouts } from "../../lib/cnpj-layout.ts";
+import {
+  previousMonth as precedingMonth,
+  diffSignature,
+} from "../../lib/cnpj-month.ts";
+import { inventory } from "../../lib/cnpj-inventory.ts";
 
-import { manifest, readonlyUri, snapshotFile } from "../lib/cnpj-snapshot.ts";
+import {
+  manifest,
+  readonlyUri,
+  snapshotFile,
+} from "../../lib/cnpj-snapshot.ts";
 
 type Table = keyof typeof layouts;
-const usage = "mise run diff-cnpj YYYY-MM";
-
-function monthNumber(month: string) {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
-    throw new Error("Competência inválida: " + month);
-  const [year, m] = month.split("-").map(Number);
-  return year * 12 + m;
-}
+const usage = "mise run mes:comparar YYYY-MM";
 
 async function main(args: string[]) {
   if (args.length === 1 && args[0] === "--help") {
@@ -28,13 +30,8 @@ async function main(args: string[]) {
   }
   if (args.length !== 1) throw new Error(usage);
   const [currentMonth] = args;
-  const currentNumber = monthNumber(currentMonth);
-  const previousDate = new Date(`${currentMonth}-01T00:00:00Z`);
-  previousDate.setUTCDate(0);
-  const previousMonth = `${previousDate.getUTCFullYear()}-${String(previousDate.getUTCMonth() + 1).padStart(2, "0")}`;
-  if (currentNumber !== monthNumber(previousMonth) + 1)
-    throw new Error("Não foi possível deduzir a competência anterior.");
-  const root = resolve(import.meta.dir, "..");
+  const previousMonth = precedingMonth(currentMonth);
+  const root = resolve(import.meta.dir, "../..");
   const previousPath = resolve(root, "sqlite", previousMonth);
   const currentPath = resolve(root, "sqlite", currentMonth);
   const output = resolve(currentPath, "diff.sqlite");
@@ -104,14 +101,8 @@ async function main(args: string[]) {
   );
   // Allow larger sort runs when comparing partners and other repeated keys.
   out.run("PRAGMA main.cache_size=-131072");
-  async function sourceSignature() {
-    const identity = [];
-    for (const path of sources) {
-      const file = await stat(path, { bigint: true });
-      identity.push([path, String(file.size), String(file.mtimeNs)]);
-    }
-    return JSON.stringify([previousMonth, currentMonth, identity]);
-  }
+  const sourceSignature = () =>
+    diffSignature(previousMonth, currentMonth, sources);
   const signature = await sourceSignature();
   if (initialize || !out.query("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
     out.transaction(() => {

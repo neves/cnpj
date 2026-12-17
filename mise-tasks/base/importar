@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-#MISE description="Stream CNPJ ZIPs into SQLite, with one transaction per archive"
+#MISE description="Importa ZIPs locais, transforma as tabelas e cria índices"
+#MISE alias="import-cnpj-bash"
+#USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
+#USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
 set -euo pipefail
 export LC_ALL=C
 die() { echo "$*" >&2; exit 1; }
 (( $# == 1 || $# == 2 )) || die "Usage: $0 ARCHIVE_DIRECTORY [SNAPSHOT_DIRECTORY]"
 dir=$(realpath -e "$1")
-project=$(dirname "$(dirname "$(realpath "$0")")")
+project=$(realpath "$(dirname "$(realpath "$0")")/../..")
 if (( $# == 2 )); then
   db=$(realpath -m "$2")
 else
@@ -90,7 +93,7 @@ while IFS=$'\t' read -r archive table member size crc; do
   fi
 done < "$work/jobs"
 echo "Converting identifiers and deduplicating companies and establishments"
-bun "$lib/../mise-tasks/transform-cnpj.ts" "$db"
+bun "$project/mise-tasks/base/transformar.ts" "$db"
 echo "Indexing CNPJ lookup columns"
 "${sql[@]}" < "$lib/cnpj-indexes.sql"
 "${sql[@]}" "SELECT count(*) || ' archives, ' || sum(rows) || ' rows' FROM _cnpj_import WHERE done=1;"

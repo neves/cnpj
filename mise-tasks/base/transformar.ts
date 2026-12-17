@@ -1,12 +1,15 @@
 #!/usr/bin/env bun
+//MISE description="Atualiza uma base existente e deduplica registros"
+//MISE alias="transform-cnpj"
+//USAGE arg "<base>" help="Pasta da base SQLite"
 import { Database } from "bun:sqlite";
 import { readFile, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
-import { layouts } from "../lib/cnpj-layout.ts";
-import { prepareHashes } from "../lib/cnpj-hash.ts";
-import { snapshotFile } from "../lib/cnpj-snapshot.ts";
-import { transformFiles } from "../lib/cnpj-transform.ts";
+import { layouts } from "../../lib/cnpj-layout.ts";
+import { prepareHashes } from "../../lib/cnpj-hash.ts";
+import { snapshotFile } from "../../lib/cnpj-snapshot.ts";
+import { transformFiles } from "../../lib/cnpj-transform.ts";
 
 const args = Bun.argv.slice(2);
 const originalSizes: Record<string, Record<string, number>> = {
@@ -51,7 +54,7 @@ const originalSizes: Record<string, Record<string, number>> = {
   },
 };
 if (args.length === 1 && args[0] === "--help") {
-  console.log("Usage: bun mise-tasks/transform-cnpj.ts SNAPSHOT_DIRECTORY");
+  console.log("Usage: mise run base:transformar SNAPSHOT_DIRECTORY");
 } else {
   if (args.length !== 1)
     throw new Error("Expected a snapshot directory. See --help.");

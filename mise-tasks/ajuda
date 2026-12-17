@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#MISE description="Mostra a ordem das tarefas, os pré-requisitos e exemplos"
+set -eu
+cat <<'HELP'
+CNPJ • Comece pela competência desejada
+
+  mise run mes:status 2025-03       Consulta o progresso sem alterar dados
+  mise run mes:processar 2025-03    Inicia ou retoma o fluxo mensal
+
+Fluxo mensal
+  1. Reaproveita ou prepara a base anterior e depois a atual.
+     Para cada carga nova, baixa e confere os ZIPs, executa base:importar
+     (inclui base:transformar, hashes e índices) e depois base:validar.
+  2. Executa mes:comparar para gerar o diff entre as duas bases.
+  3. Valida o diff e remove os ZIPs usados nas cargas validadas.
+
+Carga manual com ZIPs locais
+  mise run base:importar tmp/zips/2025-03
+  mise run base:validar tmp/zips/2025-03
+  mise run mes:comparar 2025-03     Requer também a base de 2025-02
+
+Operações independentes
+  mise run base:integridade 2025-03         Verifica SQLite sem ZIPs
+  mise run base:transformar sqlite/2025-03  Atualiza uma base antiga
+  mise run raizes:exportar-txt 2025-03      Lê empresas.sqlite
+  mise run raizes:gerar-bitmap 2025-03      Lê empresas.sqlite sem usar TXT
+  mise run raizes:consultar sqlite/2025-03/cnpj.bitmap 12345678
+
+Arquivamento opcional
+  mise run mes:compactar 2025-02
+  Verifica a cópia e REMOVE a pasta original. Aguarde o diff do mês seguinte.
+
+Use "mise tasks" para listar as tarefas e "mise run TAREFA --help" para
+ver argumentos. As tarefas dev:* são importadores alternativos.
+HELP

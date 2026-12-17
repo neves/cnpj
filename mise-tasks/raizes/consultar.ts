@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
-//MISE description="Check whether a numeric CNPJ is present in a root bitmap"
-//USAGE arg "<bitmap>" help="Path to the 12,500,000-byte CNPJ root bitmap"
-//USAGE arg "<cnpj>" help="Numeric CNPJ with 8 or 14 digits; punctuation is optional"
+//MISE description="Consulta uma raiz numérica no bitmap"
+//MISE alias="check-cnpj-bitmap"
+//USAGE arg "<bitmap>" help="Caminho de cnpj.bitmap"
+//USAGE arg "<cnpj>" help="Raiz ou CNPJ com 8 ou 14 dígitos, com ou sem pontuação"
 
 const usage =
-  "Usage: bun mise-tasks/check-cnpj-bitmap.ts BITMAP_FILE CNPJ\nAccepts an 8-digit root or a 14-digit CNPJ, formatted or unformatted. Exit 0 if present, 1 if absent, 2 on input or file errors.";
+  "Usage: mise run raizes:consultar BITMAP_FILE CNPJ\nAccepts an 8-digit root or a 14-digit CNPJ, formatted or unformatted. Exit 0 if present, 1 if absent, 2 on input or file errors.";
 
 async function main() {
   const args = Bun.argv.slice(2);

@@ -1,0 +1,73 @@
+import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { layouts } from "../lib/cnpj-layout.ts";
+
+test("Mise orienta a carga manual, consulta de raízes e arquivamento", async () => {
+  const project = await mkdtemp(join(tmpdir(), "cnpj-tasks-"));
+  function run(task: string, ...args: string[]) {
+    const result = Bun.spawnSync(["mise", "run", task, ...args], {
+      cwd: project,
+      env: { ...Bun.env, CNPJ_NATIVE_HASH: "0" },
+    });
+    if (result.exitCode) throw new Error(result.stderr.toString());
+    return result.stdout.toString();
+  }
+  try {
+    for (const folder of ["mise-tasks", "lib"])
+      await cp(join(import.meta.dir, "..", folder), join(project, folder), {
+        recursive: true,
+      });
+    expect(run("ajuda")).toContain("base:importar");
+    expect(run("monthly-cnpj", "--help")).toContain("mes:processar");
+    const current = "2024-12";
+    const status = () => run("mes:status", current);
+    for (const month of ["2024-11", current]) {
+      const zips = join(project, "tmp/zips", month);
+      await mkdir(zips, { recursive: true });
+      for (const [table, fields] of Object.entries(layouts)) {
+        const line = fields
+          .split(" ")
+          .map((_, i) => (i ? "" : "00000001"))
+          .join(";");
+        await Bun.write(join(project, "data.csv"), line + "\n");
+        const archive = Bun.spawnSync(
+          ["zip", "-q", join(zips, table + ".zip"), "data.csv"],
+          { cwd: project },
+        );
+        expect(archive.exitCode).toBe(0);
+      }
+      run("base:importar", zips);
+      run("base:validar", "--full", zips);
+    }
+    expect(status()).toContain("mise run mes:comparar 2024-12");
+    run("mes:comparar", current);
+    expect(status()).toContain(
+      "Diff: concluído (10/10 tabelas), sem validação mensal vigente",
+    );
+    run("raizes:exportar-txt", current);
+    expect(
+      await Bun.file(join(project, "exports/cnpj-basico-2024-12.txt")).text(),
+    ).toBe("00000001\n");
+    run("raizes:gerar-bitmap", current);
+    expect(
+      run("raizes:consultar", "sqlite/2024-12/cnpj.bitmap", "00000001"),
+    ).toContain("PRESENTE");
+    {
+      using db = new Database(
+        join(project, "sqlite/2024-12/_cnpj_import.sqlite"),
+      );
+      db.exec(
+        "UPDATE _cnpj_import SET archive='Estabelecimentos3.zip',member='F.K03200Y3.D41012.ESTABELE' WHERE archive='estabelecimentos.zip'",
+      );
+    }
+    expect(status()).toContain("D41012");
+    expect(run("mes:status", "2025-01")).toContain("D41012");
+    run("mes:compactar", current);
+    expect(status()).toContain("Competência arquivada");
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+}, 30000);

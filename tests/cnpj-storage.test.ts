@@ -69,15 +69,15 @@ test("Bun and shell importers store the same explicit SQLite values", async () =
       "Estabelecimentos0",
       layouts.estabelecimentos.split(" ").map((c) => sample[c] ?? ""),
     );
-    for (const binary of ["import-cnpj.ts", "import-cnpj-bash"]) {
-      const dir = join(root, binary);
+    for (const binary of ["dev/importar-bun.ts", "base/importar"]) {
+      const dir = join(root, binary.replace("/", "-"));
       run(
         binary.endsWith(".ts") ? "bun" : "bash",
         join(tasks, binary),
         zips,
         dir,
       );
-      run("bun", join(tasks, "check-cnpj.ts"), "--full", zips, dir);
+      run("bun", join(tasks, "base/validar.ts"), "--full", zips, dir);
       using ledger = new Database(join(dir, "_cnpj_import.sqlite"), {
         readonly: true,
       });

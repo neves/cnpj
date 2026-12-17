@@ -11,13 +11,13 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
   const dir = await mkdtemp(join(tmpdir(), "diff-cnpj-"));
   try {
     const tasks = join(dir, "mise-tasks");
-    await mkdir(tasks, { recursive: true });
+    await mkdir(join(tasks, "mes"), { recursive: true });
     await cp(join(import.meta.dir, "../lib"), join(dir, "lib"), {
       recursive: true,
     });
     await cp(
-      join(import.meta.dir, "../mise-tasks/diff-cnpj.ts"),
-      join(tasks, "diff-cnpj.ts"),
+      join(import.meta.dir, "../mise-tasks/mes/comparar.ts"),
+      join(tasks, "mes/comparar.ts"),
     );
     const schema = await Bun.file(
       join(import.meta.dir, "../lib/cnpj-schema.sql"),
@@ -45,7 +45,11 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
     }
     const target = join(dir, "sqlite", "2024-01", "diff.sqlite");
     function run(month = "2024-01") {
-      return Bun.spawnSync([Bun.argv[0], join(tasks, "diff-cnpj.ts"), month]);
+      return Bun.spawnSync([
+        Bun.argv[0],
+        join(tasks, "mes/comparar.ts"),
+        month,
+      ]);
     }
     expect(run("2024-02").exitCode).not.toBe(0);
     expect(await Bun.file(target).exists()).toBe(false);

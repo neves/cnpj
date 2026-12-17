@@ -1,19 +1,24 @@
 #!/usr/bin/env bun
+//MISE description="Confere a base SQLite com os ZIPs da importação"
+//MISE alias="check-cnpj"
+//USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
+//USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
+//USAGE flag "--full" help="Compara todos os valores dos CSVs"
+//USAGE flag "--indexed-counts" help="Reutiliza contagens de índices de hash válidos"
 import { Database } from "bun:sqlite";
 import {
   mergeTiedEstablishmentRows,
   type EstablishmentRow,
-} from "../lib/cnpj-estabelecimentos.ts";
-import { indexedRowCount } from "../lib/cnpj-hash.ts";
+} from "../../lib/cnpj-estabelecimentos.ts";
+import { indexedRowCount } from "../../lib/cnpj-hash.ts";
 import {
   defaultSnapshot,
   openSnapshot,
   snapshotFile,
-} from "../lib/cnpj-snapshot.ts";
-import { storageValues } from "../lib/cnpj-layout.ts";
+} from "../../lib/cnpj-snapshot.ts";
+import { layouts, storageValues } from "../../lib/cnpj-layout.ts";
 import { resolve } from "node:path";
-import { csvBatches } from "../lib/cnpj-archive.ts";
-import { discover, layouts } from "./import-cnpj.js";
+import { csvBatches, discover } from "../../lib/cnpj-archive.ts";
 
 type Table = keyof typeof layouts;
 type Member = {
@@ -249,7 +254,7 @@ async function main() {
   const args = Bun.argv.slice(2);
   if (args.includes("--help")) {
     console.log(
-      "Usage: bun check-cnpj.ts [--full | --indexed-counts] [archive-directory] [snapshot-directory]\nDefault: check ZIP directory metadata, checkpoints, schemas, actual table counts, and CSV samples.\n--full: stream and compare every CSV value against the snapshot.\n--indexed-counts: reuse counts from matching hash indexes.",
+      "Usage: mise run base:validar [--full | --indexed-counts] [archive-directory] [snapshot-directory]\nDefault: check ZIP directory metadata, checkpoints, schemas, actual table counts, and CSV samples.\n--full: stream and compare every CSV value against the snapshot.\n--indexed-counts: reuse counts from matching hash indexes.",
     );
     return;
   }
