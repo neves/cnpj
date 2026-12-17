@@ -5,6 +5,7 @@
 //USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
 //USAGE flag "--full" help="Compara todos os valores dos CSVs"
 //USAGE flag "--indexed-counts" help="Reutiliza contagens de índices de hash válidos"
+import { startTask, phase } from "../../lib/cnpj-log.ts";
 import { Database } from "bun:sqlite";
 import {
   mergeTiedEstablishmentRows,
@@ -19,6 +20,8 @@ import {
 import { layouts, storageValues } from "../../lib/cnpj-layout.ts";
 import { resolve } from "node:path";
 import { csvBatches, discover } from "../../lib/cnpj-archive.ts";
+startTask("base:validar");
+
 
 type Table = keyof typeof layouts;
 type Member = {
@@ -268,7 +271,9 @@ async function main() {
   const db = await openSnapshot(directory, Object.keys(layouts));
   try {
     // discover checks every table name against layouts.
-    const jobs = discover(dir) as Member[];
+    const discovery = phase("zip.inventory");
+    const jobs = await discover(dir);
+    discovery({ archives: jobs.length });
     db.run("PRAGMA busy_timeout=5000");
     db.run("BEGIN"); // One consistent snapshot for checkpoints, counts and values.
     const checkpoints = db
@@ -426,6 +431,7 @@ async function main() {
     let total = 0,
       compared = 0;
     for (const table of Object.keys(layouts) as Table[]) {
+      const end = phase("table.validate", { table, full });
       const schema = db
         .query<{ name: string; type: string }, []>(
           `PRAGMA table_info(${table})`,
@@ -488,6 +494,7 @@ async function main() {
       console.log(
         `${table}: ${actual.toLocaleString()} rows counted${cached === undefined ? "" : " via hash index"} (${expected.toLocaleString()} source), ${samples.toLocaleString()} rows compared`,
       );
+      end({ count: actual, rows: samples, cached: cached !== undefined });
       total += actual;
       compared += samples;
     }

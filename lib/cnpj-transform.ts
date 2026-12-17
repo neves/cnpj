@@ -1,3 +1,4 @@
+import { timed } from "./cnpj-log.ts";
 import { rebuildEstablishments, type ArchivedEstablishmentCopy } from "./cnpj-estabelecimentos.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, renameSync } from "node:fs";
@@ -219,11 +220,11 @@ function transformValues(db: Database) {
 }
 
 function finishIndexes(db: Database) {
-  db.exec(`
+  timed("index.build", { table: "socios" }, () => db.exec(`
     CREATE INDEX IF NOT EXISTS socios.idx_socios_cnpj_basico ON socios(cnpj_basico);
     INSERT OR IGNORE INTO _cnpj_transform VALUES (6,'Untyped columns with explicit import conversions',0);
     INSERT OR IGNORE INTO _cnpj_transform VALUES (7,'simples: primary key on cnpj_basico without rowid',0);
-  `);
+  `));
 }
 
 function markCompanies(db: Database) {
@@ -292,21 +293,23 @@ async function buildFiles(
 ) {
   using db = await openSnapshot(directory, [...keyed, "socios"], true);
   db.exec("PRAGMA main.cache_size=-131072; PRAGMA synchronous=FULL");
-  for (const table of keyed)
+  for (const table of keyed) {
     db.query(`ATTACH ? AS final_${table}`).run(outputFile(directory, table));
+    db.exec(`PRAGMA final_${table}.page_size=16384`);
+  }
   if (baseline)
     db.query("ATTACH ? AS baseline_estabelecimentos").run(readonlyUri(baseline));
   return db
     .transaction(() => {
       console.log("Building empresas.sqlite");
       const columns = layouts.empresas.split(" ").join(", ");
-      db.exec(`
+      timed("table.build", { table: "empresas" }, () => db.exec(`
       CREATE TABLE final_empresas.empresas (
         ${columns}, PRIMARY KEY(cnpj_basico), CHECK(cnpj_basico <> '')
       ) WITHOUT ROWID;
       INSERT INTO final_empresas.empresas
         SELECT ${columns} FROM empresas.empresas ORDER BY cnpj_basico;
-    `);
+    `));
       console.log("Building estabelecimentos.sqlite");
       rebuildEstablishments(db, true, !!baseline, preferLatestStatus, mergeTies, archivedCopies);
       finishIndexes(db);
@@ -335,7 +338,7 @@ export async function transformFiles(
     db.exec("PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL");
     if (db.query("SELECT 1 FROM _cnpj_import WHERE done<>1 LIMIT 1").get())
       throw new Error("Cannot transform an incomplete CNPJ import");
-    result = transformValues(db);
+    result = timed("table.normalize", { table: "empresas" }, () => transformValues(db));
     resume = !!pending(db);
     if (
       !resume &&
@@ -374,6 +377,6 @@ export async function transformFiles(
     return migrated;
   }
   if (!resume) await buildFiles(directory, baseline, preferLatestStatus, mergeTies, archivedCopies);
-  const establishmentsRemoved = publish(directory);
+  const establishmentsRemoved = timed("snapshot.publish", {}, () => publish(directory));
   return { ...result, converted: result.converted + 1, establishmentsRemoved };
 }

@@ -2,6 +2,7 @@
 //MISE description="Compara a base do mês com a anterior e grava diff.sqlite"
 //MISE alias="diff-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+import { startTask, phase } from "../../lib/cnpj-log.ts";
 import { Database, constants } from "bun:sqlite";
 import { open, realpath, stat } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -13,13 +14,13 @@ import {
   diffSignature,
 } from "../../lib/cnpj-month.ts";
 import { inventory } from "../../lib/cnpj-inventory.ts";
-
 import {
   manifest,
   readonlyUri,
   snapshotFile,
 } from "../../lib/cnpj-snapshot.ts";
 
+if (import.meta.main) startTask("mes:comparar", Bun.argv[2]);
 type Table = keyof typeof layouts;
 const usage = "mise run mes:comparar YYYY-MM";
 
@@ -149,8 +150,11 @@ async function main(args: string[]) {
       : indexes[0].bitmap && indexes[1].bitmap
         ? "hash + bitmap"
         : "hash";
-    const attach = (path: string, name: string) =>
+    const end = phase("diff.compare", { table, method, oldCount, newCount });
+    const attach = (path: string, name: string) => {
       out.query(`ATTACH DATABASE ? AS ${name}`).run(readonlyUri(path));
+      out.exec(`PRAGMA ${name}.mmap_size=2147418112`);
+    };
     attach(oldPath, "anterior");
     attach(newPath, "atual");
     if (indexes) {
@@ -165,6 +169,7 @@ async function main(args: string[]) {
         out.query("INSERT INTO diff_progresso VALUES (?)").run(table);
       })
       .immediate();
+    end({ rows: oldCount + newCount });
     if (indexes) out.exec("DETACH DATABASE hash_old; DETACH DATABASE hash_new");
     out.exec("DETACH DATABASE anterior; DETACH DATABASE atual");
     console.log(

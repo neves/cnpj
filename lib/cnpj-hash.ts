@@ -1,3 +1,4 @@
+import { phase } from "./cnpj-log.ts";
 import { constants, Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -102,7 +103,9 @@ async function build(
       constants.SQLITE_OPEN_CREATE,
   );
   db.query("ATTACH ? AS src").run(readonlyUri(source));
-  db.exec("PRAGMA main.cache_size=-131072; PRAGMA main.page_size=8192");
+  db.exec(
+    "PRAGMA main.cache_size=-131072; PRAGMA main.page_size=8192; PRAGMA src.mmap_size=2147418112",
+  );
   const keys = keyFields(table);
   const payload = layouts[table].split(" ").slice(keys.length).join(", ");
   const partners = table === "socios";
@@ -150,6 +153,8 @@ export async function hashIndex(
   const signature = await identity(source, table);
   let fresh: Uint8Array | null = null;
   let metadata = (await Bun.file(path).exists()) ? readMetadata(path) : null;
+  const cached = metadata?.signature === signature;
+  const end = phase("hash.index", { table, cached });
   if (metadata?.signature !== signature) {
     await mkdir(folder, { recursive: true });
     const temp = await mkdtemp(join(folder, ".build-"));
@@ -171,6 +176,7 @@ export async function hashIndex(
           code === "SQLITE_CONSTRAINT_NOTNULL"
         ) {
           if (table === "empresas") await removeBitmap(source);
+          end({ fallback: true });
           return null;
         }
         throw error;
@@ -184,6 +190,7 @@ export async function hashIndex(
   }
   if (metadata.rows !== expected)
     throw new Error("Contagem diverge do manifesto: " + table);
+  end({ count: metadata.rows, rows: cached ? undefined : metadata.rows });
   if (table === "empresas" && metadata.bitmap_sha256) {
     const target = join(dirname(source), "cnpj.bitmap");
     const file = Bun.file(target);

@@ -2,6 +2,8 @@
 //MISE description="Prepara dois meses, valida o diff e remove os ZIPs usados"
 //MISE alias="monthly-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+import { startTask, phase, childUsage, event } from "../../lib/cnpj-log.ts";
+import { checkZips, goodZip } from "../../lib/cnpj-archive.ts";
 import { indexedRowCount } from "../../lib/cnpj-hash.ts";
 import { quickCheck } from "../../lib/cnpj-snapshot.ts";
 import {
@@ -16,7 +18,7 @@ import {
 import { layouts } from "../../lib/cnpj-layout.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
@@ -32,6 +34,8 @@ const tables = new Set(Object.keys(layouts));
 const args = Bun.argv.slice(2);
 
 function run(args: string[], cwd = root, input?: string) {
+  const command = args[0] === "aria2c" ? "aria2c" : basename(args[1]);
+  const end = phase("command", { command });
   const result = Bun.spawnSync(args, {
     cwd,
     stdin: input === undefined ? "ignore" : Buffer.from(input),
@@ -42,6 +46,10 @@ function run(args: string[], cwd = root, input?: string) {
     stdout: "inherit",
     stderr: "inherit",
   });
+  end(
+    { exitCode: result.exitCode, ...childUsage(result.resourceUsage) },
+    result.exitCode !== 0,
+  );
   if (result.exitCode !== 0)
     throw new Error(`Command failed (${result.exitCode}): ${args.join(" ")}`);
 }
@@ -124,24 +132,20 @@ async function release(month: string) {
   await saveJson(path, value);
   return value;
 }
-async function goodZip(path: string) {
-  if (!(await Bun.file(path).exists())) return false;
-  return Bun.spawnSync(["unzip", "-tqq", path]).exitCode === 0;
-}
 async function downloadAll(
   { url, files }: { url: string; files: string[] },
   dir: string,
 ) {
   const pending: string[] = [];
-  for (const name of new Set(files)) {
+  await checkZips(files, async (name) => {
     const dest = join(dir, name);
-    if (await goodZip(dest)) continue;
+    if (await goodZip(dest)) return;
     const part = dest + ".part";
     if (await goodZip(part)) {
       await rm(part + ".aria2", { force: true });
       await rename(part, dest);
     } else pending.push(name);
-  }
+  });
   if (!pending.length) return;
 
   // One queue per release. Keep aria2's control files for interrupted transfers.
@@ -171,7 +175,7 @@ async function downloadAll(
     );
   };
   fetchBatch(pending);
-  for (const name of pending) {
+  await checkZips(pending, async (name) => {
     const dest = join(dir, name);
     const part = dest + ".part";
     console.log(`Checking ${name}`);
@@ -185,9 +189,10 @@ async function downloadAll(
       }
     }
     await rename(part, dest);
-  }
+  });
 }
 async function prepare(month: string, baseline = false) {
+  Bun.env.CNPJ_MONTH = month;
   const dir = database(month),
     receipt = join(stateDir, `${month}.validated.json`);
   const importing = join(stateDir, `${month}.importing`);
@@ -212,7 +217,10 @@ async function prepare(month: string, baseline = false) {
     const transformed = db
       .query("SELECT 1 FROM _cnpj_transform WHERE version=8")
       .get();
-    if (transformed) return verified;
+    if (transformed) {
+      event("snapshot.reuse", { baseline });
+      return verified;
+    }
     run(["bun", join(tasks, "base/transformar.ts"), dir]);
     using updated = open(join(dir, "_cnpj_import.sqlite"));
     await checkBaselineCounts(dir, totals(updated));
@@ -254,18 +262,30 @@ async function prepare(month: string, baseline = false) {
   );
   if (extras.length)
     throw new Error(`Unexpected ZIPs in ${zipDir}: ${extras.join(", ")}`);
+  const downloaded = phase("download.verify", {
+    archives: inventory.files.length,
+    jobs: Number(downloadJobs),
+  });
   await downloadAll(inventory, zipDir);
+  downloaded({
+    bytes: inventory.files.reduce(
+      (sum, name) => sum + Bun.file(join(zipDir, name)).size,
+      0,
+    ),
+  });
   run(["bash", join(tasks, "base/importar"), zipDir, dir]);
   run(["bun", join(tasks, "base/validar.ts"), "--indexed-counts", zipDir, dir]);
   const out = {
     database: await snapshotStamp(dir),
-    zips: Object.fromEntries(
-      await Promise.all(
-        inventory.files.map(
-          async (n) => [n, await stamp(join(zipDir, n))] as const,
+    zips: keepZips
+      ? {}
+      : Object.fromEntries(
+          await Promise.all(
+            inventory.files.map(
+              async (n) => [n, await stamp(join(zipDir, n))] as const,
+            ),
+          ),
         ),
-      ),
-    ),
   };
   await saveJson(receipt, out);
   await rm(importing, { force: true });
@@ -335,17 +355,24 @@ async function monthly(month: string, prev: string) {
     )
       throw new Error(`Existing diff has different inputs: ${target}`);
     run(["bun", join(tasks, "mes/comparar.ts"), month]);
+    const checked = phase("diff.validate", { bytes: Bun.file(target).size });
     await validateDiff(target, prev, month);
+    checked();
     await saveJson(receipt, { sources, diff: await stamp(target) });
   }
-  await cleanup(prev, old);
-  await cleanup(month, current);
+  if (!keepZips) {
+    const cleaned = phase("zip.cleanup");
+    await cleanup(prev, old);
+    await cleanup(month, current);
+    cleaned();
+  } else event("zip.keep");
   console.log(`Validated ${database(month)} and ${target}`);
 }
 if (args.includes("--help")) {
   console.log("Usage: mise run mes:processar YYYY-MM");
   process.exit(0);
 }
+const keepZips = Bun.env.CNPJ_KEEP_ZIPS === "1";
 const downloadJobs = Bun.env.CNPJ_DOWNLOAD_JOBS ?? "8";
 if (!/^[1-9]\d*$/.test(downloadJobs) || Number(downloadJobs) > 2147483647)
   throw new Error(
@@ -355,6 +382,7 @@ const month = args.at(-1);
 if (!month || args.length !== (args[0] === "--locked" ? 2 : 1))
   throw new Error("Uso: mise run mes:processar YYYY-MM");
 const prev = previousMonth(month);
+if (args.includes("--locked")) startTask("mes:processar", month);
 await mkdir(stateDir, { recursive: true });
 if (!args.includes("--locked")) {
   // Timestamp the entire locked workflow, including shell and SQLite output.

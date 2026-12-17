@@ -3,13 +3,18 @@ import { layouts } from "../lib/cnpj-import.ts";
 import { openSnapshot } from "../lib/cnpj-snapshot.ts";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { symlink, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("diff mensal preserva multiplicidade e chaves compostas inteiras", async () => {
   const dir = await mkdtemp(join(tmpdir(), "diff-cnpj-"));
   try {
+    await symlink(
+      join(import.meta.dir, "../node_modules"),
+      join(dir, "node_modules"),
+      "dir",
+    );
     const tasks = join(dir, "mise-tasks");
     await mkdir(join(tasks, "mes"), { recursive: true });
     await cp(join(import.meta.dir, "../lib"), join(dir, "lib"), {

@@ -1,3 +1,4 @@
+import { phase } from "./cnpj-log.ts";
 import type { Database } from "bun:sqlite";
 import { layouts } from "./cnpj-layout.ts";
 
@@ -171,6 +172,8 @@ export function rebuildEstablishments(
   mergeTies = false,
   archivedCopies: ArchivedEstablishmentCopy[] = [],
 ) {
+  const table = "estabelecimentos";
+  const audit = phase("table.audit", { table });
   db.exec(`
     CREATE TABLE _cnpj_estabelecimentos_removed (
       source_rowid INTEGER PRIMARY KEY, kept_rowid INTEGER NOT NULL,
@@ -296,6 +299,14 @@ export function rebuildEstablishments(
       []
     >("SELECT count(*) AS n FROM _cnpj_estabelecimentos_removed")
     .get()!.n;
+  audit({ removed });
+  // The key index avoids a second sort on small inputs. On disk-sized
+  // snapshots fetching each payload by rowid can mean millions of random reads.
+  const scalar = (pragma: string) =>
+    Number(db.query(`PRAGMA estabelecimentos.${pragma}`).values()[0][0]);
+  const bytes = scalar("page_count") * scalar("page_size");
+  const indexed = bytes <= 512 * 1024 * 1024;
+  const build = phase("table.build", { table, bytes, indexed });
   const output = separate
     ? "final_estabelecimentos.estabelecimentos"
     : "estabelecimentos.estabelecimentos_new";
@@ -307,7 +318,7 @@ export function rebuildEstablishments(
       ${columns}, PRIMARY KEY (${keys})
     ) WITHOUT ROWID;
     INSERT INTO ${output}
-      SELECT ${fields.join(", ")} FROM estabelecimentos.estabelecimentos NOT INDEXED
+      SELECT ${fields.join(", ")} FROM estabelecimentos.estabelecimentos ${indexed ? "INDEXED BY idx_estabelecimentos_cnpj" : "NOT INDEXED"}
       ${removed ? `WHERE rowid NOT IN (${excluded})` : ""}
       ORDER BY ${keys};
   `);
@@ -317,6 +328,7 @@ export function rebuildEstablishments(
       SELECT ${fields.map((_, i) => `json_extract(merged_values, '$[${i}]')`).join(", ")}
       FROM _cnpj_estabelecimentos_merged;
     `);
+  build();
   if (!separate)
     db.exec(`
     DROP TABLE estabelecimentos.estabelecimentos;

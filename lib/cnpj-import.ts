@@ -1,3 +1,4 @@
+import { phase, event } from "./cnpj-log.ts";
 import { Database } from "bun:sqlite";
 import { resolve } from "node:path";
 
@@ -33,17 +34,23 @@ async function importMember<J extends Member>(
 ) {
   const { archive, table, id, member, size } = job;
   const state = db
-    .query<
-      Checkpoint,
-      [string, number]
-    >("SELECT * FROM _cnpj_import WHERE archive=? AND id=?")
+    .query<Checkpoint, [string, number]>(
+      "SELECT * FROM _cnpj_import WHERE archive=? AND id=?",
+    )
     .get(archive, id)!;
   if (state.done) {
+    event("archive.skip", { archive, table, count: state.rows });
     console.log(
       `${label} already complete | ${state.rows.toLocaleString()} rows`,
     );
     return;
   }
+  const finish = phase("archive.import", {
+    archive,
+    table,
+    bytes: size - state.offset,
+    offset: state.offset,
+  });
   const width = layouts[table].split(" ").length;
   const insert = db.query(
     `INSERT INTO ${table} VALUES (${storageValues(table, true)})`,
@@ -83,10 +90,12 @@ async function importMember<J extends Member>(
     }
     if (offset !== size) throw new Error("Incomplete CSV stream");
     commit.immediate(size, [], true);
+    finish({ rows: count - state.rows });
     console.log(`${label} complete | ${count.toLocaleString()} rows`);
   } catch (err) {
     throw new Error(
       `${archive}/${member} stopped after ${count} committed rows: ${err instanceof Error ? err.message : err}`,
+      { cause: err },
     );
   }
 }
@@ -141,13 +150,14 @@ export async function runImport<J extends Member>(
       );
       for (const j of jobs) add.run(j.archive, j.id, j.member, j.size, j.crc);
     }).immediate();
-    for (const [i, j] of jobs.entries())
+    for (const [i, j] of jobs.entries()) {
       await importMember(
         db,
         j,
         `[${i + 1}/${jobs.length}] ${j.archive}/${j.member}`,
         batches,
       );
+    }
     const { rows } = db
       .query<{ rows: number }, []>("SELECT SUM(rows) AS rows FROM _cnpj_import")
       .get()!;

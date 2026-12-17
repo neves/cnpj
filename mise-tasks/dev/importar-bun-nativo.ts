@@ -3,9 +3,11 @@
 //MISE alias="import-cnpj-native"
 //USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
 //USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
+import { startTask } from "../../lib/cnpj-log.ts";
 import { resolve } from "node:path";
 import { archiveTable, type Batch, runImport } from "../../lib/cnpj-import.ts";
 import { memberText, zipMembers } from "../../lib/cnpj-zip.ts";
+if (import.meta.main) startTask("dev:importar-bun-nativo");
 
 async function discover(dir: string) {
   const jobs = [];
@@ -33,7 +35,7 @@ async function* batches(
   let pendingCR = false;
   const delimiter = /[;\r\n]/g;
   function finishRow() {
-    row.push(field);
+    row.push(field.endsWith("\0") ? field.replace(/\0+$/, "") : field);
     if (row.length !== width)
       throw new Error(`Expected ${width} fields, got ${row.length}`);
     rows.push(row);
@@ -87,7 +89,7 @@ async function* batches(
       }
       const separator = chunk[p++];
       if (separator === ";") {
-        row.push(field);
+        row.push(field.endsWith("\0") ? field.replace(/\0+$/, "") : field);
         field = "";
         state = "start";
       } else if (separator === "\r" || separator === "\n") {

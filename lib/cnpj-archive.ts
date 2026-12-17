@@ -1,18 +1,59 @@
-import { resolve } from "node:path";
+import { phase, childUsage } from "./cnpj-log.ts";
+import { basename, resolve } from "node:path";
 import { archiveTable } from "./cnpj-inventory.ts";
 
-export function discover(dir: string) {
-  const jobs = [];
-  for (const archive of [
-    ...new Bun.Glob("*.[zZ][iI][pP]").scanSync(dir),
-  ].sort()) {
+export async function goodZip(path: string) {
+  if (!(await Bun.file(path).exists())) return false;
+  const end = phase("zip.crc", {
+    archive: basename(path),
+    bytes: Bun.file(path).size,
+  });
+  const child = Bun.spawn(["unzip", "-tqq", path], {
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  const exitCode = await child.exited;
+  end({ exitCode, ...childUsage(child.resourceUsage()) }, exitCode !== 0);
+  return exitCode === 0;
+}
+
+// Two independent CRC scans, stopping the queue on the first fatal error.
+// Drain the other in-flight scan before releasing the monthly lock.
+export async function checkZips(
+  names: string[],
+  check: (name: string) => Promise<void>,
+) {
+  const queue = [...new Set(names)];
+  async function worker() {
+    while (queue.length) {
+      try {
+        await check(queue.shift()!);
+      } catch (error) {
+        queue.length = 0;
+        throw error;
+      }
+    }
+  }
+  const results = await Promise.allSettled([worker(), worker()]);
+  for (const result of results)
+    if (result.status === "rejected") throw result.reason;
+}
+
+export async function discover(dir: string) {
+  const names = [...new Bun.Glob("*.[zZ][iI][pP]").scanSync(dir)].sort();
+  if (!names.length) throw new Error("No ZIP members found in " + dir);
+  const members = new Map<string, ArchiveMember[]>();
+  await checkZips(names, async (name) => {
+    members.set(name, await listArchive(resolve(dir, name)));
+  });
+  // Preserve the CSV order independently of which worker finished first.
+  return names.flatMap((archive) => {
     const table = archiveTable(archive);
     const path = resolve(dir, archive);
-    for (const { id, member, size, crc } of listArchive(path))
-      jobs.push({ archive, path, table, id, member, size, crc });
-  }
-  if (!jobs.length) throw new Error("No ZIP members found in " + dir);
-  return jobs;
+    return members
+      .get(archive)!
+      .map((member) => ({ archive, path, table, ...member }));
+  });
 }
 
 export type ArchiveMember = {
@@ -31,8 +72,9 @@ function command(args: string[]) {
   return result.stdout.toString();
 }
 
-export function listArchive(path: string): ArchiveMember[] {
-  command(["unzip", "-tqq", path]);
+export async function listArchive(path: string): Promise<ArchiveMember[]> {
+  if (!(await goodZip(path)))
+    throw new Error("ZIP integrity check failed: " + path);
   const names = command(["unzip", "-Z1", path]).trimEnd().split("\n");
   const listing = command(["unzip", "-v", path]);
   const members = listing.split(/\r?\n/).flatMap((line) => {
@@ -85,7 +127,7 @@ export async function* csvBatches(
   let row: string[] = [];
   let batch: string[][] = [];
   const finishField = () => {
-    row.push(field);
+    row.push(field.endsWith("\0") ? field.replace(/\0+$/, "") : field);
     field = "";
     atFieldStart = true;
   };

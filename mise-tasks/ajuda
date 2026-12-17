@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 #MISE description="Mostra a ordem das tarefas, os pré-requisitos e exemplos"
+if [[ ${CNPJ_LOG:-1} != 0 && ( ${CNPJ_LOG:-} == 1 || -n ${CNPJ_LOG_FILE:-} ) && ${CNPJ_SHELL_TASK:-} != "ajuda" ]]; then
+  exec bun "$(dirname "$(realpath "$0")")/../lib/cnpj-shell.ts" "ajuda" "$0" "$@"
+fi
 set -eu
 cat <<'HELP'
 CNPJ • Comece pela competência desejada

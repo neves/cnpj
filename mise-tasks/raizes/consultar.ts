@@ -4,6 +4,9 @@
 //USAGE arg "<bitmap>" help="Caminho de cnpj.bitmap"
 //USAGE arg "<cnpj>" help="Raiz ou CNPJ com 8 ou 14 dígitos, com ou sem pontuação"
 
+import { startTask, phase } from "../../lib/cnpj-log.ts";
+
+startTask("raizes:consultar");
 const usage =
   "Usage: mise run raizes:consultar BITMAP_FILE CNPJ\nAccepts an 8-digit root or a 14-digit CNPJ, formatted or unformatted. Exit 0 if present, 1 if absent, 2 on input or file errors.";
 
@@ -40,7 +43,9 @@ async function main() {
 
   const root = cnpj.slice(0, 8);
   const value = Number(root);
+  const end = phase("bitmap.read", { bytes: file.size });
   const bitmap = await file.bytes();
+  end();
   const present = (bitmap[Math.floor(value / 8)] & (1 << (value % 8))) !== 0;
   console.log(`${present ? "PRESENTE" : "AUSENTE"}: raiz ${root} em ${path}`);
   if (!present) process.exitCode = 1;

@@ -4,15 +4,17 @@
 //USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
 //USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
 // https://www.gov.br/receitafederal/dados/cnpj-metadados.pdf
+import { startTask } from "../../lib/cnpj-log.ts";
 import { csvBatches, discover, listArchive } from "../../lib/cnpj-archive.ts";
 import { type Batch, type Member, runImport } from "../../lib/cnpj-import.ts";
+if (import.meta.main) startTask("dev:importar-bun");
 
 async function* batches(
   { path, member, crc, size }: Member,
   offset: number,
   width: number,
 ): AsyncGenerator<Batch> {
-  const info = listArchive(path)[0];
+  const info = (await listArchive(path))[0];
   if (info.member !== member || info.size !== size || info.crc !== crc)
     throw new Error("ZIP member changed during import");
   yield* csvBatches(path, member, offset, 10_000, width);

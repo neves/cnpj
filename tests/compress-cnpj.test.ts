@@ -7,6 +7,7 @@ async function fixture(run: (root: string, src: string, dest: string) => Promise
   const root = await mkdtemp(join(tmpdir(), "cnpj-compress-"));
   const src = join(root, "sqlite/2023-09");
   try {
+    await symlink(join(import.meta.dir,"../lib"),join(root,"lib"),"dir");
     await mkdir(join(src, ".diff-index"), { recursive: true });
     await mkdir(join(root, "mise-tasks/mes"), { recursive: true });
     await copyFile(join(import.meta.dir, "../mise-tasks/mes/compactar"), join(root, "mise-tasks/mes/compactar"));

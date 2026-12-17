@@ -3,8 +3,14 @@
 #MISE alias="import-cnpj-bash"
 #USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
 #USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
+if [[ ${CNPJ_LOG:-1} != 0 && ${CNPJ_SHELL_TASK:-} != "base:importar" ]]; then
+  exec bun "$(dirname "$(realpath "$0")")/../../lib/cnpj-shell.ts" "base:importar" "$0" "$@"
+fi
 set -euo pipefail
 export LC_ALL=C
+metric() {
+  if [[ ${CNPJ_SHELL_TASK:-} == "base:importar" ]]; then printf '%s\n' "$*" >&3; fi
+}
 die() { echo "$*" >&2; exit 1; }
 (( $# == 1 || $# == 2 )) || die "Usage: $0 ARCHIVE_DIRECTORY [SNAPSHOT_DIRECTORY]"
 dir=$(realpath -e "$1")
@@ -24,13 +30,22 @@ archives=("$dir"/*.zip)
 work=$(mktemp -d /tmp/cnpj-import.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$db"
+exec 8<"$db"
+flock -n 8 || die "Another importer is running for this snapshot"
+
 export SQLITE_TMPDIR="${SQLITE_TMPDIR:-$db}"
+metric import.inventory
 bun "$lib/cnpj-layout.ts" "$work"
 tables=(empresas estabelecimentos simples socios cnaes municipios motivos paises naturezas qualificacoes)
 sql=(sqlite3 -batch -bail -init "$work/attach.sql" "$db/_cnpj_import.sqlite")
 for table in "${tables[@]}"; do
   path="$db/$table.sqlite"
   printf "ATTACH '%s' AS %s;\n" "${path//\'/\'\'}" "$table" >> "$work/attach.sql"
+  # Larger pages reduce the number of small reads during cold scans.
+  case $table in
+    empresas|estabelecimentos|simples|socios)
+      printf 'PRAGMA %s.page_size=16384;\n' "$table" >> "$work/attach.sql" ;;
+  esac
 done
 # Inventory the source before writing so a resume cannot mix monthly releases.
 for zip in "${archives[@]}"; do
@@ -66,32 +81,43 @@ INSERT OR IGNORE INTO _cnpj_import(archive,id,member,size,crc) SELECT * FROM sou
 COMMIT;
 SQL
 
-while IFS=$'\t' read -r archive table member size crc; do
-  where="archive='$archive' AND id=0"
-  if [[ $("${sql[@]}" "SELECT done FROM _cnpj_import WHERE $where") == 1 ]]; then
-    echo "$archive already complete"
-    continue
-  fi
-  echo "Importing $archive"
-  rm -f "$work/complete"
-  import_commands=(
-    ".read $work/$table.sql"
-    "UPDATE _cnpj_import SET offset=size, rows=changes(), done=1 WHERE $where;"
-  )
-  # Keep the pipe open until the producer records success. SQLite checks this
-  # flag and its CSV diagnostics before committing the data and checkpoint.
-  if ! {
-    unzip -p "$dir/$archive" | iconv -f ISO-8859-1 -t UTF-8 && touch "$work/complete"
-  } | "${sql[@]}" 'PRAGMA synchronous=FULL;' 'BEGIN IMMEDIATE;' \
-    'CREATE TEMP TABLE assertion(ok INTEGER NOT NULL CHECK(ok=1));' \
-    "INSERT INTO assertion SELECT done=0 FROM _cnpj_import WHERE $where;" \
-    "${import_commands[@]}" \
-    "INSERT INTO assertion SELECT readfile('$work/complete') IS NOT NULL AND length(readfile('$work/errors'))=0;" \
-    'COMMIT;' 2>"$work/errors"; then
-    cat "$work/errors" >&2
-    die "Import failed for $archive. Rerun to resume."
-  fi
-done < "$work/jobs"
+metric end
+native=${CNPJ_NATIVE_IMPORT:-auto}
+[[ $native == auto || $native == 1 || $native == 0 ]] || die "Invalid CNPJ_NATIVE_IMPORT"
+if [[ $native != 0 ]] && cc -O3 "$lib/cnpj-load.c" -o "$work/load" -lsqlite3 -lzip 2>"$work/build.log"; then
+  bun "$lib/cnpj-load.ts" "$work/load" "$dir" "$db"
+else
+  if [[ $native == 1 ]]; then cat "$work/build.log" >&2; die "Native importer unavailable"; fi
+  echo "Using SQLite CLI importer"
+  while IFS=$'\t' read -r archive table member size crc; do
+    where="archive='$archive' AND id=0"
+    if [[ $("${sql[@]}" "SELECT done FROM _cnpj_import WHERE $where") == 1 ]]; then
+      echo "$archive already complete"
+      continue
+    fi
+    echo "Importing $archive"
+    metric archive.import "$archive" "$size"
+    rm -f "$work/complete"
+    import_commands=(
+      ".read $work/$table.sql"
+      "UPDATE _cnpj_import SET offset=size, rows=changes(), done=1 WHERE $where;"
+    )
+    # Keep the pipe open until the producer records success. SQLite checks this
+    # flag and its CSV diagnostics before committing the data and checkpoint.
+    if ! {
+      unzip -p "$dir/$archive" | iconv -f ISO-8859-1 -t UTF-8 && touch "$work/complete"
+    } | "${sql[@]}" 'PRAGMA synchronous=FULL;' 'BEGIN IMMEDIATE;' \
+      'CREATE TEMP TABLE assertion(ok INTEGER NOT NULL CHECK(ok=1));' \
+      "INSERT INTO assertion SELECT done=0 FROM _cnpj_import WHERE $where;" \
+      "${import_commands[@]}" \
+      "INSERT INTO assertion SELECT readfile('$work/complete') IS NOT NULL AND length(readfile('$work/errors'))=0;" \
+      'COMMIT;' 2>"$work/errors"; then
+      cat "$work/errors" >&2
+      die "Import failed for $archive. Rerun to resume."
+    fi
+    metric end
+  done < "$work/jobs"
+fi
 echo "Converting identifiers and deduplicating companies and establishments"
 bun "$project/mise-tasks/base/transformar.ts" "$db"
 echo "Indexing CNPJ lookup columns"

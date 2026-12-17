@@ -2,15 +2,16 @@
 //MISE description="Atualiza uma base existente e deduplica registros"
 //MISE alias="transform-cnpj"
 //USAGE arg "<base>" help="Pasta da base SQLite"
+import { startTask } from "../../lib/cnpj-log.ts";
 import { Database } from "bun:sqlite";
 import { readFile, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-
 import { layouts } from "../../lib/cnpj-layout.ts";
 import { prepareHashes } from "../../lib/cnpj-hash.ts";
 import { snapshotFile } from "../../lib/cnpj-snapshot.ts";
 import { transformFiles } from "../../lib/cnpj-transform.ts";
 
+startTask("base:transformar",basename(Bun.argv[2]??""));
 const args = Bun.argv.slice(2);
 const originalSizes: Record<string, Record<string, number>> = {
   "2023-05": {

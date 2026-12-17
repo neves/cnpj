@@ -1,5 +1,7 @@
 {
-  "dependencies": {},
+  "dependencies": {
+    "@logtape/logtape": "^2.4.3"
+  },
   "devDependencies": {
     "@types/bun": "^1.4.5"
   }

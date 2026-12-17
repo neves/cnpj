@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { symlink, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { layouts } from "../lib/cnpj-layout.ts";
@@ -16,6 +16,11 @@ test("Mise orienta a carga manual, consulta de raízes e arquivamento", async ()
     return result.stdout.toString();
   }
   try {
+    await symlink(
+      join(import.meta.dir, "../node_modules"),
+      join(project, "node_modules"),
+      "dir",
+    );
     for (const folder of ["mise-tasks", "lib"])
       await cp(join(import.meta.dir, "..", folder), join(project, folder), {
         recursive: true,

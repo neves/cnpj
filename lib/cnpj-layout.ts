@@ -156,3 +156,31 @@ INSERT INTO ${table}.${table} SELECT ${storageValues(table)} FROM temp.raw ORDER
     );
   }
 }
+
+// Keep complex conversions in the shared SQL. Native workers bind the
+// common integer cases directly and use text for every other input.
+export function nativeInsert(table: Table) {
+  let kinds = "";
+  const values = layouts[table].split(" ").map((field, i) => {
+    const param = "?" + (i + 1);
+    if (compact[table]?.includes(field)) {
+      kinds += "c";
+      return param;
+    }
+    if (
+      integerColumns[table]?.includes(field) &&
+      !["capital_social", "cnpj_cpf_socio", "representante_legal"].includes(
+        field,
+      )
+    ) {
+      kinds += "d";
+      return param;
+    }
+    kinds += "t";
+    return storageExpression(table, field, param);
+  });
+  return {
+    kinds,
+    sql: `INSERT INTO main.${table} VALUES (${values.join(",")})`,
+  };
+}

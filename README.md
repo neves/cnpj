@@ -2,7 +2,7 @@
 
 ## Por onde começar
 
-Execute os comandos na raiz do projeto. Use o ano e o mês da publicação no formato `YYYY-MM`.
+Execute os comandos na raiz do projeto. Na primeira execução, instale as dependências com `bun install --frozen-lockfile`. Use o ano e o mês da publicação no formato `YYYY-MM`.
 
 ```bash
 mise run ajuda                  # Mostra a ordem das tarefas e os pré-requisitos
@@ -10,7 +10,7 @@ mise run mes:status 2025-03     # Consulta o que já existe e sugere o próximo 
 mise run mes:processar 2025-03  # Inicia ou retoma o fluxo mensal completo
 ```
 
-**Para processar um mês, basta executar `mes:processar`.** Se o processo parar, repita o mesmo comando. Depois de validar a comparação, a rotina remove os ZIPs usados nas cargas que preparou. Para conservar os arquivos de origem, use a [carga manual](#carga-manual-com-zips-locais).
+**Para processar um mês, basta executar `mes:processar`.** Se o processo parar, repita o mesmo comando. Depois de validar a comparação, a rotina remove os ZIPs usados nas cargas que preparou. Para conservar os arquivos de origem, use `CNPJ_KEEP_ZIPS=1 mise run mes:processar 2025-03` ou a [carga manual](#carga-manual-com-zips-locais).
 
 Use `mise tasks` para listar os comandos e `mise run base:validar --help` para ver um exemplo de ajuda por tarefa. Os nomes antigos continuam disponíveis como aliases de `mise run`. Se um script chama os arquivos diretamente, atualize o caminho para a nova subpasta de `mise-tasks/`.
 
@@ -92,7 +92,7 @@ Por padrão, o `aria2c` baixa até oito ZIPs em paralelo, com uma conexão por a
 CNPJ_DOWNLOAD_JOBS=16 mise run mes:processar 2023-07
 ```
 
-A importação só começa depois que todos os ZIPs passam pela verificação de CRC. Para retomar, repita o mesmo comando. A tarefa reaproveita os ZIPs válidos e retoma os downloads parciais quando o servidor permite. Mantenha os arquivos `.zip.part` e `.zip.part.aria2` na pasta de download.
+Dois processos verificam os CRCs em paralelo. A importação só começa depois que todos os ZIPs passam pela verificação. Para retomar, repita o mesmo comando. A tarefa reaproveita os ZIPs válidos e retoma os downloads parciais quando o servidor permite. Mantenha os arquivos `.zip.part` e `.zip.part.aria2` na pasta de download.
 
 A importação salva uma transação por arquivo, os índices são criados individualmente e o diff salva uma transação por tabela em `sqlite/2023-07/diff.sqlite`. Um bloqueio impede duas execuções mensais simultâneas de disputarem os mesmos arquivos.
 
@@ -106,11 +106,45 @@ mise run base:integridade 2023-09
 
 A validação de `mes:processar` confere esquemas, contagens e amostras de CSV da carga, executa `PRAGMA quick_check` apenas em `diff.sqlite` e reconcilia inclusões e exclusões do diff com os totais das duas competências. Só então a tarefa remove os ZIPs que preparou e validou. Bases anteriores já completas são reaproveitadas. O diff fica em `sqlite/YYYY-MM/diff.sqlite`; a tabela `diff_progresso` permite retomar sua geração. O histórico de etapas em `sqlite/.monthly/` permite retomar inclusive uma limpeza interrompida, sem repetir o download.
 
+## Desempenho e diagnóstico
+
+Veja a [medição de fevereiro de 2025](docs/desempenho-2025-02.md) para comparar as etapas, a duração da retomada e o custo dos logs.
+
+`base:importar` tenta compilar o leitor nativo com `cc`, SQLite e libzip (incluindo cabeçalhos de desenvolvimento). Ele descompacta o ZIP, converte Latin-1 e grava os valores tipados diretamente no SQLite, sem criar um CSV intermediário ou uma tabela de texto bruto. Cada processo grava uma categoria por vez, na ordem dos arquivos. O leitor descarta bytes NUL de preenchimento no fim dos campos e registra a quantidade em `paddingBytes`. As linhas e o ponto de retomada de cada ZIP são confirmados na mesma transação. O SQLite continua em disco, com sincronização completa. Os novos bancos das quatro maiores categorias usam páginas de 16 KiB.
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `CNPJ_NATIVE_IMPORT` | `auto` | Usa o fluxo serial com unzip, iconv e sqlite3 se a compilação falhar. Use `1` para exigir o leitor nativo ou `0` para usar o serial. Uma falha de leitura ou de gravação interrompe a carga. |
+| `CNPJ_IMPORT_JOBS` | `2` | Quantidade máxima de categorias simultâneas no leitor nativo, entre 1 e 10. Cada processo usa até cerca de 64 MiB de cache SQLite, além dos buffers de leitura. |
+| `CNPJ_CHECK_RAM_MIB` | `0` | Limite por cópia temporária em `/dev/shm` na verificação manual. Use apenas se houver RAM livre suficiente, inclusive dentro de contêineres. |
+| `CNPJ_KEEP_ZIPS` | `0` | Com `1`, pula a limpeza e mantém os ZIPs das novas cargas fora da lista de remoção automática. |
+
+`base:integridade` verifica o maior arquivo em paralelo com os demais quando ele tem pelo menos 64 MiB. Cada conexão pede ao SQLite até 2 GiB de mapeamento de memória por arquivo. Esse limite não reserva RAM antecipadamente. Com `CNPJ_CHECK_RAM_MIB=1280`, por exemplo, o segundo leitor pode verificar uma cópia por vez de arquivos entre 64 e 1280 MiB em tmpfs. O original fica sob bloqueio de leitura. Se houver WAL, journal ou espaço insuficiente no tmpfs, a verificação ocorre na origem. A cópia é descartada após o uso.
+
+### Localizar as etapas mais lentas
+
+O LogTape grava JSON Lines em `tmp/logs/<run>.jsonl`. Uma execução mensal e seus subprocessos compartilham o mesmo identificador e arquivo. Para preservar a consulta sem escrita, `mes:status`, `ajuda` e `raizes:consultar` só gravam com `CNPJ_LOG=1` ou `CNPJ_LOG_FILE` explícito. Use `CNPJ_LOG=0` para desativar os logs de desempenho. A saída normal no terminal continua disponível.
+
+```bash
+log="$PWD/tmp/logs/carga-$(date +%s).jsonl"
+CNPJ_LOG_FILE="$log" mise run mes:processar 2025-02
+CNPJ_LOG_FILE="$log" CNPJ_CHECK_RAM_MIB=1280 mise run base:integridade 2025-02
+
+# Exibe os 10 maiores tempos individuais em segundos, agrupando o contexto de cada evento
+jq -rs 'map(select(.event == "end" and (.stage | IN("task","command","shell","sqlite.worker") | not)))
+  | sort_by(-.elapsedMs) | .[:10][]
+  | [.elapsedMs/1000, .task, .stage, .table, .archive, .rowsPerSec] | @tsv' "$log"
+```
+
+Cada etapa registra início e fim ou erro. Os campos incluem competência, PID, duração, CPU, pico de memória do processo em KiB, faltas de página que exigiram leitura e operações de disco em bytes. Para subprocessos, consulte também os campos `child*`. Arquivos e tabelas incluem, quando disponíveis, volume, vazão, contagens e reutilização de índices. Não há logs por linha nem valores dos CSVs ou das raízes consultadas. Para identificar uma interrupção, procure eventos `error` e etapas sem fim registrado.
+
+Compare `elapsedMs` de `stage=task` para medir cada comando. As etapas internas e os processos paralelos se sobrepõem, por isso a soma de suas durações pode superar o tempo de parede. Para medir o efeito de uma mudança, use as mesmas entradas, um destino vazio a cada execução e registre se o cache já estava aquecido.
+
 ## Importação, transformação e armazenamento
 
 Os importadores Bash e Bun gravam uma pasta por competência. Por exemplo, `mise run base:importar tmp/zips/2023-05` cria `sqlite/2023-05/`. Cada tabela tem seu próprio arquivo, como `empresas.sqlite`, `estabelecimentos.sqlite` e `cnaes.sqlite`. Os índices ficam no arquivo da respectiva tabela. O arquivo `_cnpj_import.sqlite` guarda as contagens, os CRCs e os pontos de retomada dos ZIPs. O segundo argumento do importador permite escolher outra pasta de destino. A primeira transação registra o inventário completo. Para retomar a carga, mantenha os mesmos ZIPs. Se a publicação mudou, use outra pasta de destino.
 
-Na transformação v6, as colunas de dados ficam sem tipo declarado. Os importadores usam as expressões SQL de `lib/cnpj-layout.ts` para definir o tipo de cada valor. Chaves numéricas e datas ficam como inteiros. CNPJs alfanuméricos permanecem como texto, mesmo quando parecem números em notação científica. Em consultas, use parâmetros inteiros para as chaves numéricas, por exemplo `cnpj_basico = 123`. No Simples, `S` vira 1 e `N` vira 0. Outros valores permanecem intactos.
+Na transformação v6, as colunas de dados ficam sem tipo declarado. O layout de `lib/cnpj-layout.ts` define as conversões de cada coluna. O leitor nativo converte inteiros simples durante a leitura e delega as demais regras às mesmas expressões SQL dos outros importadores. Chaves numéricas e datas ficam como inteiros. CNPJs alfanuméricos permanecem como texto, mesmo quando parecem números em notação científica. Em consultas, use parâmetros inteiros para as chaves numéricas, por exemplo `cnpj_basico = 123`. No Simples, `S` vira 1 e `N` vira 0. Outros valores permanecem intactos.
 
 CEP, DDD, telefone, fax, número de endereço, porte, situação cadastral, identificadores de matriz e de sócio e faixa etária passam a inteiros quando a conversão de volta para texto reproduz o original. Assim, `'123'` vira 123 e `'0123'`, `'0000'`, `''` e `'S/N'` continuam como texto. Nomes e descrições sempre preservam o texto.
 

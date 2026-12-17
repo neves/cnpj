@@ -69,6 +69,7 @@ export function compactSnapshot(directory: string, tables: string[]) {
 
 export function quickCheck(db: Database, path: string) {
   console.log(`quick_check: ${path}`);
+  db.exec("PRAGMA mmap_size=2147418112");
   const results = db
     .query<{ quick_check: string }, []>("PRAGMA quick_check")
     .all();

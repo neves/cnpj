@@ -2,8 +2,14 @@
 #MISE description="Compacta em Zstd, verifica a cópia e remove a pasta original"
 #MISE alias="compress-cnpj"
 #USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+if [[ ${CNPJ_LOG:-1} != 0 && ${CNPJ_SHELL_TASK:-} != "mes:compactar" ]]; then
+  exec bun "$(dirname "$(realpath "$0")")/../../lib/cnpj-shell.ts" "mes:compactar" "$0" "$@"
+fi
 set -euo pipefail
 export LC_ALL=C
+metric() {
+  if [[ ${CNPJ_SHELL_TASK:-} == "mes:compactar" ]]; then printf '%s\n' "$*" >&3; fi
+}
 SECONDS=0
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -63,8 +69,10 @@ for i in "${!files[@]}"; do
   log "[$((i+1))/$count] Compressing $path"
   start=$SECONDS
   size=$(stat -c %s -- "$file")
+  metric file.compress "$i" "$size"
   zstd "-$level" -T0 --check --progress -o "$out" -- "$file"
   bytes=$(stat -c %s -- "$out")
+  metric end "$bytes"
   raw=$((raw+size))
   packed=$((packed+bytes))
   log "$path in $((SECONDS-start))s: $(stats "$size" "$bytes")"
@@ -73,7 +81,9 @@ done
 for i in "${!files[@]}"; do
   path=${files[i]}
   log "[$((i+1))/$count] Verifying $path"
+  metric file.verify "$i"
   zstd -qdc -- "$work/data/$path.zst" | cmp - "$src/$path"
+  metric end
 done
 inventory > "$work/after"
 cmp -s "$work/before" "$work/after" || fail "Source changed during compression"

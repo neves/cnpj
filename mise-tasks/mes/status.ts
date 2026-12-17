@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 //MISE description="Consulta o progresso da competência e indica o próximo passo, sem alterar dados"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+import { startTask, event } from "../../lib/cnpj-log.ts";
 import { Database } from "bun:sqlite";
 import { join, resolve } from "node:path";
 import { layouts } from "../../lib/cnpj-layout.ts";
@@ -15,6 +16,7 @@ import {
   snapshotStamp,
   stamp,
 } from "../../lib/cnpj-month.ts";
+startTask("mes:status", Bun.argv[2]);
 
 const root = resolve(import.meta.dir, "../..");
 const sqlite = join(root, "sqlite");
@@ -178,6 +180,11 @@ async function status(month: string) {
       )
       .get();
   }
+  event("snapshot.status", {
+    archives: zips.length,
+    base: current.label,
+    diff: diff.label,
+  });
   console.log("Competência " + month);
   console.log("ZIPs locais:", zips.length, "(sem conferir CRC)");
   console.log("Base:", current.label);

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
-import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { symlink, cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -24,6 +24,12 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
   };
   let server: ReturnType<typeof Bun.serve> | undefined;
   try {
+    await mkdir(project);
+    await symlink(
+      join(import.meta.dir, "../node_modules"),
+      join(project, "node_modules"),
+      "dir",
+    );
     for (const folder of ["mise-tasks", "lib"])
       await cp(join(root, folder), join(project, folder), { recursive: true });
     function status() {
@@ -36,7 +42,11 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
       return result.stdout.toString();
     }
     expect(status()).toContain("mise run mes:processar 2024-01");
-    expect(readdirSync(project).sort()).toEqual(["lib", "mise-tasks"]);
+    expect(readdirSync(project).sort()).toEqual([
+      "lib",
+      "mise-tasks",
+      "node_modules",
+    ]);
     for (const month of ["2023-12", "2024-01"]) {
       const release = join(mirror, `${month}-15`);
       await mkdir(release, { recursive: true });
