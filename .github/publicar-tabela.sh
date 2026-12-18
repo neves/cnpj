@@ -18,6 +18,7 @@ case "$table" in
   naturezas) zip=Naturezas.zip ;;
   paises) zip=Paises.zip ;;
   simples) zip=Simples.zip ;;
+  socios) ;;
   *) echo "Tabela inválida: $table" >&2; exit 1 ;;
 esac
 
@@ -80,9 +81,32 @@ if not days:
 print(days[-1])
 PY
 )
-zip_url="${mirror}/${release}${zip}"
-step "Baixar $zip_url" curl -fsSL --retry 3 "$zip_url" -o "$work/$zip"
-database="$work/$filename"
+release_url="${mirror}/${release}"
+if [[ $table == socios ]]; then
+  zip_url=$release_url
+  mkdir "$work/zips"
+  for partition in {0..9}; do
+    zip="Socios$partition.zip"
+    step "Baixar ${release_url}${zip}" curl -fsSL --retry 3 "${release_url}${zip}" -o "$work/zips/$zip"
+  done
+  root=$(cd "$(dirname "$0")/.." && pwd)
+  step "Importar os dez ZIPs de sócios e criar o índice por CNPJ" \
+    env CNPJ_LOG=0 CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
+    bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
+  database="$work/sqlite/$filename"
+  integrity=$(step "Validar o SQLite de sócios" sqlite3 -batch -bail -readonly "$database" 'PRAGMA quick_check;')
+  [[ $integrity == ok ]] || { printf '%s\n' "$integrity" >&2; exit 1; }
+  rows=$(step "Contar as linhas de sócios" sqlite3 -batch -bail -readonly "$database" 'SELECT count(*) FROM socios;')
+  expected=$(sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
+    "SELECT sum(rows) FROM _cnpj_import WHERE done=1 HAVING count(*)=10;")
+  if [[ $rows == 0 || $rows != "$expected" ]]; then
+    echo "A contagem de sócios diverge do manifesto: $rows de $expected." >&2
+    exit 1
+  fi
+else
+  zip_url="${release_url}${zip}"
+  step "Baixar $zip_url" curl -fsSL --retry 3 "$zip_url" -o "$work/$zip"
+  database="$work/$filename"
 rows=$(step "Importar $zip para $filename" python3 - "$table" "$work/$zip" "$database" <<'PY'
 import csv
 import io
@@ -141,10 +165,11 @@ with zipfile.ZipFile(archive) as zip_file:
 print(count)
 PY
 )
+fi
 printf '%s contém %s linhas (%s bytes)\n' "$filename" "$rows" "$(wc -c < "$database")"
 
 asset="$database"
-if [[ $table == simples ]]; then
+if [[ $table == simples || $table == socios ]]; then
   asset="$database.zst"
   step "Compactar $filename com Zstd nível 3" zstd -q -3 -T2 --check -o "$asset" -- "$database"
   step "Conferir a cópia compactada" bash -o pipefail -c 'zstd -qdc -- "$1" | cmp - "$2"' verify "$asset" "$database"
@@ -160,6 +185,6 @@ if [[ $release_exists == true ]]; then
 else
   step "Criar o release $tag e enviar ${asset##*/}" gh release create "$tag" -R "$repo" --target "$commit" --latest=false \
     --title "$title" \
-    --notes "Tabela $table do CNPJ para $month ($rows linhas). [ZIP de origem]($zip_url)" \
+    --notes "Tabela $table do CNPJ para $month ($rows linhas). [Dados de origem]($zip_url)" \
     "$asset"
 fi
