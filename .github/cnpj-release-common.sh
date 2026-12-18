@@ -15,6 +15,11 @@ step() {
   return "$status"
 }
 
+free_runner_space() {
+  sudo -n rm -rf -- /usr/local/lib/android /usr/share/dotnet /usr/share/swift \
+    /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache
+}
+
 resolve_source() {
   local month=$1 mirror release
   mirror=${CNPJ_MIRROR_URL:-https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos}
@@ -58,4 +63,11 @@ require_assets() {
     printf 'Anexos ausentes ou sem SHA-256 válido:\n%s\n' "$missing" >&2
     return 1
   fi
+}
+
+release_asset_matches() {
+  local assets=$1 name=$2 size=$3 digest=$4
+  jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" \
+    'any(.[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' \
+    <<< "$assets" > /dev/null
 }

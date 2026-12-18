@@ -105,9 +105,7 @@ check_asset() {
   local name=${1##*/} size hash
   size=$(stat -c %s "$1") || return
   hash=$(sha256sum -- "$1") || return
-  jq -e --arg name "$name" --arg digest "sha256:${hash%% *}" --argjson size "$size" \
-    'any(.[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' \
-    <<< "$release_assets" > /dev/null
+  release_asset_matches "$release_assets" "$name" "$size" "sha256:${hash%% *}"
 }
 
 pack_bitmap() {
@@ -167,8 +165,7 @@ fi
 if [[ -n $zip_prefix ]]; then
   cleanup_pid=
   if [[ $table == estabelecimentos && ${CNPJ_FREE_RUNNER_SPACE:-0} == 1 ]]; then
-    step "Liberar espaço para a carga de estabelecimentos" sudo -n rm -rf -- \
-      /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache &
+    step "Liberar espaço para a carga de estabelecimentos" free_runner_space &
     cleanup_pid=$!
   fi
   zip_url=$release_url

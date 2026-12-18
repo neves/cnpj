@@ -2,12 +2,11 @@
 //MISE description="Compara a base do mês com a anterior e grava diff.sqlite"
 //MISE alias="diff-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
-import { startTask, phase } from "../../lib/cnpj-log.ts";
+import { startTask } from "../../lib/cnpj-log.ts";
 import { Database, constants } from "bun:sqlite";
 import { open, realpath, stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { hashIndex, type HashIndex } from "../../lib/cnpj-hash.ts";
-import { compareTable, createDiffSchema } from "../../lib/cnpj-diff.ts";
+import { compareTableFiles, createDiffSchema } from "../../lib/cnpj-diff.ts";
 import { layouts } from "../../lib/cnpj-layout.ts";
 import {
   previousMonth as precedingMonth,
@@ -139,42 +138,10 @@ async function main(args: string[]) {
     const newPath = newFiles.get(table)!;
     const oldCount = a.counts.get(table) ?? 0;
     const newCount = b.counts.get(table) ?? 0;
-    const started = performance.now();
-    const before = await hashIndex(oldPath, table, oldCount);
-    const after = before && (await hashIndex(newPath, table, newCount));
-    const indexes: [HashIndex, HashIndex] | undefined =
-      before && after ? [before, after] : undefined;
-    const ready = performance.now();
-    const method = !indexes
-      ? "comparação exata"
-      : indexes[0].bitmap && indexes[1].bitmap
-        ? "hash + bitmap"
-        : "hash";
-    const end = phase("diff.compare", { table, method, oldCount, newCount });
-    const attach = (path: string, name: string) => {
-      out.query(`ATTACH DATABASE ? AS ${name}`).run(readonlyUri(path));
-      out.exec(`PRAGMA ${name}.mmap_size=2147418112`);
-    };
-    attach(oldPath, "anterior");
-    attach(newPath, "atual");
-    if (indexes) {
-      attach(indexes[0].path, "hash_old");
-      attach(indexes[1].path, "hash_new");
-    }
-    out
-      .transaction(() => {
-        if (done()) return;
-        console.log(`Comparando ${table} (${method})`);
-        compareTable(out, table, oldCount, newCount, indexes);
-        out.query("INSERT INTO diff_progresso VALUES (?)").run(table);
-      })
-      .immediate();
-    end({ rows: oldCount + newCount });
-    if (indexes) out.exec("DETACH DATABASE hash_old; DETACH DATABASE hash_new");
-    out.exec("DETACH DATABASE anterior; DETACH DATABASE atual");
-    console.log(
-      `${table} | preparação ${((ready - started) / 1000).toFixed(2)}s | comparação ${((performance.now() - ready) / 1000).toFixed(2)}s`,
-    );
+    await compareTableFiles(out, table, oldPath, newPath, oldCount, newCount, {
+      done,
+      record: () => out.query("INSERT INTO diff_progresso VALUES (?)").run(table),
+    });
   }
   if ((await sourceSignature()) !== signature)
     throw new Error("As bases de origem mudaram durante o diff.");

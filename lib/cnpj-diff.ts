@@ -1,6 +1,8 @@
 import type { Database } from "bun:sqlite";
-import { bitmapEvents, keyFields, type HashIndex } from "./cnpj-hash.ts";
+import { bitmapEvents, hashIndex, keyFields, type HashIndex } from "./cnpj-hash.ts";
 import { layouts } from "./cnpj-layout.ts";
+import { phase } from "./cnpj-log.ts";
+import { readonlyUri } from "./cnpj-snapshot.ts";
 
 type Table = keyof typeof layouts;
 
@@ -45,11 +47,14 @@ function createTable(db: Database, table: Table, nullable = false) {
   ) ${nullable ? "" : "WITHOUT ROWID"}`);
 }
 
-export function createDiffSchema(db: Database) {
+export function createDiffSchema(
+  db: Database,
+  tables: Table[] = Object.keys(layouts) as Table[],
+) {
   const summary: string[] = [];
   const operation =
     "CASE a.evento WHEN 0 THEN 'exclusao' WHEN 1 THEN 'inclusao' ELSE 'alteracao' END";
-  for (const table of Object.keys(layouts) as Table[]) {
+  for (const table of tables) {
     createTable(db, table);
     summary.push(`SELECT '${table}' tabela, ${operation} operacao, count(*) quantidade
       FROM ${table} a WHERE a.evento<>3 GROUP BY a.evento`);
@@ -239,5 +244,52 @@ export function compareTable(
     unique
       ? joinChanges(table, fields, keys)
       : multisetChanges(table, fields, keys),
+  );
+}
+
+export async function compareTableFiles(
+  out: Database,
+  table: Table,
+  oldPath: string,
+  newPath: string,
+  oldCount: number,
+  newCount: number,
+  checkpoint?: { done: () => unknown; record: () => void },
+) {
+  const started = performance.now();
+  const before = await hashIndex(oldPath, table, oldCount);
+  const after = before && (await hashIndex(newPath, table, newCount));
+  const indexes: [HashIndex, HashIndex] | undefined =
+    before && after ? [before, after] : undefined;
+  const ready = performance.now();
+  const method = !indexes
+    ? "comparação exata"
+    : indexes[0].bitmap && indexes[1].bitmap
+      ? "hash + bitmap"
+      : "hash";
+  const end = phase("diff.compare", { table, method, oldCount, newCount });
+  const attach = (path: string, name: string) => {
+    out.query(`ATTACH DATABASE ? AS ${name}`).run(readonlyUri(path));
+    out.exec(`PRAGMA ${name}.mmap_size=2147418112`);
+  };
+  attach(oldPath, "anterior");
+  attach(newPath, "atual");
+  if (indexes) {
+    attach(indexes[0].path, "hash_old");
+    attach(indexes[1].path, "hash_new");
+  }
+  out
+    .transaction(() => {
+      if (checkpoint?.done()) return;
+      console.log(`Comparando ${table} (${method})`);
+      compareTable(out, table, oldCount, newCount, indexes);
+      checkpoint?.record();
+    })
+    .immediate();
+  end({ rows: oldCount + newCount });
+  if (indexes) out.exec("DETACH DATABASE hash_old; DETACH DATABASE hash_new");
+  out.exec("DETACH DATABASE anterior; DETACH DATABASE atual");
+  console.log(
+    `${table} | preparação ${((ready - started) / 1000).toFixed(2)}s | comparação ${((performance.now() - ready) / 1000).toFixed(2)}s`,
   );
 }

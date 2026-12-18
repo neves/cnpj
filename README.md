@@ -74,6 +74,18 @@ cat estabelecimentos.sqlite.zst.part1of2 estabelecimentos.sqlite.zst.part2of2 |
   zstd -d -o estabelecimentos.sqlite
 ```
 
+### Gerar o diff de uma tabela
+
+Em **Actions**, abra [Gerar diff mensal por tabela](https://github.com/neves/cnpj/actions/workflows/cnpj-diff-tabela.yml), clique em **Run workflow** e informe a competência atual (`mes`) e a `tabela`. A action baixa o SQLite da tabela nos releases das duas competências e compara o mês informado com o anterior.
+
+```bash
+gh workflow run cnpj-diff-tabela.yml --ref main -f mes=2025-07 -f tabela=empresas
+```
+
+Baixe o SQLite em **Assets** no release da competência atual. No exemplo, o arquivo `diff-empresas-2025-06--2025-07.sqlite` fica em `cnpj-2025-07`. O arquivo contém as competências, a tabela com as mudanças e a visão `resumo` com as contagens por operação. A comparação de `estabelecimentos` envolvendo dezembro de 2024 é interrompida por diferença de cobertura da fonte.
+
+O diff é anexado como SQLite e deve ter menos de 2 GiB. Se o release já contiver um diff com o mesmo nome, a action confere o SHA-256 e reaproveita o anexo quando o conteúdo coincide. [Limites dos GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas)
+
 ## Referências
 
 - [Cadastro Nacional da Pessoa Jurídica no Portal Brasileiro de Dados Abertos](https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj)
