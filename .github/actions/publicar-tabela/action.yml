@@ -1,0 +1,28 @@
+name: Publicar tabela do CNPJ
+description: Baixa, importa, valida e envia uma tabela ao release da competência
+inputs:
+  mes:
+    description: Competência no formato YYYY-MM
+    required: true
+  tabela:
+    description: Tabela a publicar
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      if: inputs.tabela == 'socios' || inputs.tabela == 'empresas' || inputs.tabela == 'estabelecimentos'
+    - name: Preparar importador nativo
+      if: inputs.tabela == 'socios' || inputs.tabela == 'empresas' || inputs.tabela == 'estabelecimentos'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y sqlite3 unzip libsqlite3-dev libzip-dev
+        bun install --frozen-lockfile
+    - name: Publicar SQLite da tabela
+      shell: bash
+      env:
+        MES: ${{ inputs.mes }}
+        TABELA: ${{ inputs.tabela }}
+        CNPJ_FREE_RUNNER_SPACE: "1"
+      run: bash "$GITHUB_ACTION_PATH/../../publicar-tabela.sh" "$MES" "$TABELA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"

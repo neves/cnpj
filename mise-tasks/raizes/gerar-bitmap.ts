@@ -31,8 +31,10 @@ for (const { cnpj_basico: root } of db
   )
     value = String(root).padStart(8, "0");
   else value = String(root);
-  if (!/^\d{8}$/.test(value))
-    throw new Error(`Invalid eight-digit CNPJ root in ${source}`);
+  if (!/^\d{8}$/.test(value)) {
+    console.error(`Invalid eight-digit CNPJ root in ${source}`);
+    process.exit(3);
+  }
   const n = Number(value);
   bits[n >> 3] |= 1 << (n & 7);
 }

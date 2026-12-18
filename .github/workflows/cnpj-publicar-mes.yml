@@ -1,0 +1,68 @@
+name: Publicar todas as tabelas do CNPJ
+run-name: "${{ inputs.mes }} — todas as tabelas"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mes:
+        description: Competência no formato YYYY-MM
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cnpj-release-${{ inputs.mes }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  MES: ${{ inputs.mes }}
+
+jobs:
+  preparar:
+    runs-on: ubuntu-24.04
+    outputs:
+      origem: ${{ steps.release.outputs.origem }}
+      release_id: ${{ steps.release.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fixar origem e preparar release
+        id: release
+        run: bash .github/publicar-mes.sh preparar
+
+  tabela:
+    name: ${{ matrix.tabela }}
+    needs: preparar
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tabela: [estabelecimentos, empresas, socios, simples, cnaes, municipios, motivos, naturezas, paises, qualificacoes]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/publicar-tabela
+        with:
+          mes: ${{ inputs.mes }}
+          tabela: ${{ matrix.tabela }}
+        env:
+          CNPJ_MONTHLY_SOURCE: ${{ needs.preparar.outputs.origem }}
+          CNPJ_MONTHLY_RELEASE_ID: ${{ needs.preparar.outputs.release_id }}
+
+  finalizar:
+    needs: [preparar, tabela]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir anexos e publicar release
+        env:
+          CNPJ_MONTHLY_SOURCE: ${{ needs.preparar.outputs.origem }}
+          CNPJ_MONTHLY_RELEASE_ID: ${{ needs.preparar.outputs.release_id }}
+        run: bash .github/publicar-mes.sh finalizar

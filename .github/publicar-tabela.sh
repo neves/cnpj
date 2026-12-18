@@ -30,26 +30,18 @@ title="CNPJ — $month"
 filename="$table.sqlite"
 bitmap_filename=cnpj.bitmap.zst
 max_asset_bytes=1916238762
-step() {
-  local label=$1 status=0 TIMEFORMAT
-  shift
-  printf '>> %s\n' "$label" >&2
-  time {
-    if "$@"; then
-      TIMEFORMAT="OK ${label//%/%%} (%3Rs)"
-    else
-      status=$?
-      TIMEFORMAT="ERRO ${label//%/%%} (%3Rs, código $status)"
-    fi
-  }
-  return "$status"
-}
+root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/.github/cnpj-release-common.sh"
+monthly_id=${CNPJ_MONTHLY_RELEASE_ID:-}
 
 check_release() {
-  local result matches bitmap_exists=false
+  local result matches bitmap_exists=false fields=name,isDraft,assets
+  local -a required=()
   company_asset=
-  if ! result=$(gh release view "$tag" -R "$repo" --json name,isDraft,assets 2>&1); then
-    if [[ $result == 'release not found' ]]; then
+  table_complete=false
+  if [[ -n $monthly_id ]]; then fields+=,databaseId,body; fi
+  if ! result=$(gh release view "$tag" -R "$repo" --json "$fields" 2>&1); then
+    if [[ $result == 'release not found' && -z $monthly_id ]]; then
       release_exists=false
       release_assets='[]'
       return
@@ -57,7 +49,13 @@ check_release() {
     printf '%s\n' "$result" >&2
     return 1
   fi
-  if jq -e '.isDraft' <<< "$result" > /dev/null; then
+  if [[ -n $monthly_id ]]; then
+    if [[ $(jq -r .databaseId <<< "$result") != "$monthly_id" ||
+      $(jq -r .body <<< "$result") != "$(monthly_notes "${CNPJ_MONTHLY_SOURCE:?Origem mensal obrigatória}")" ]]; then
+      echo "O release $tag diverge da preparação mensal." >&2
+      return 1
+    fi
+  elif jq -e '.isDraft' <<< "$result" > /dev/null; then
     echo "A competência $month possui um release em rascunho." >&2
     return 1
   fi
@@ -67,6 +65,22 @@ check_release() {
   matches=$(jq --arg bitmap "$bitmap_filename" '[.[] | select(.name != $bitmap)] | length' <<< "$release_assets")
   if jq -e --arg bitmap "$bitmap_filename" 'any(.[]; .name == $bitmap)' <<< "$release_assets" > /dev/null; then
     bitmap_exists=true
+  fi
+  if [[ -n $monthly_id ]]; then
+    mapfile -t required < <(table_assets "$table")
+    if [[ $table == empresas ]] &&
+      { [[ $bitmap_exists == true ]] || jq -e '.isDraft' <<< "$result" > /dev/null; }; then
+      required+=("$bitmap_filename")
+    fi
+    if require_assets "$release_assets" "${required[@]}" 2> /dev/null; then
+      table_complete=true
+      release_exists=true
+      return
+    fi
+    if ! jq -e '.isDraft' <<< "$result" > /dev/null; then
+      echo "O release publicado $tag está incompleto para $table." >&2
+      return 1
+    fi
   fi
   if [[ $table == estabelecimentos && $matches == 1 ]] &&
     jq -e --arg file "$filename" '.[0].name == ($file + ".zst.part1of2") or
@@ -111,9 +125,12 @@ verify_published_assets() {
 }
 
 step "Consultar release $tag e verificar $filename" check_release
+if [[ $table_complete == true ]]; then
+  echo "Anexos de $table já conferidos no release $tag."
+  exit 0
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-root=$(cd "$(dirname "$0")/.." && pwd)
 bitmap_asset="$work/$bitmap_filename"
 if [[ -n $company_asset ]]; then
   source_asset=$company_asset
@@ -124,8 +141,14 @@ if [[ -n $company_asset ]]; then
   if [[ $source_name == *.zst ]]; then
     step "Extrair $filename" zstd -qd -o "$work/$filename" -- "$work/$source_name"
   fi
-  step "Gerar cnpj.bitmap a partir do SQLite publicado" env CNPJ_LOG=console \
-    bun "$root/mise-tasks/raizes/gerar-bitmap.ts" "$month" "$work"
+  if step "Gerar cnpj.bitmap a partir do SQLite publicado" env CNPJ_LOG=console \
+    bun "$root/mise-tasks/raizes/gerar-bitmap.ts" "$month" "$work"; then
+    :
+  else
+    status=$?
+    if [[ -n $monthly_id && $status == 3 ]]; then exit 0; fi
+    exit "$status"
+  fi
   pack_bitmap "$work/cnpj.bitmap" "$bitmap_asset"
   step "Revalidar o release antes do envio" check_release
   if [[ $company_asset != "$source_asset" ]]; then
@@ -136,23 +159,11 @@ if [[ -n $company_asset ]]; then
   verify_published_assets "$bitmap_asset"
   exit
 fi
-mirror=${CNPJ_MIRROR_URL:-https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos}
-mirror=${mirror%/}
-step "Baixar a listagem do espelho" curl -fsSL --retry 3 "$mirror/" -o "$work/listagem.html"
-release=$(step "Localizar a publicação de $month" python3 - "$month" "$work/listagem.html" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-month, path = sys.argv[1:]
-links = re.findall(r"""href=["']([^"']+)["']""", Path(path).read_text())
-days = sorted(link for link in links if re.fullmatch(re.escape(month) + r"-\d{2}/", link))
-if not days:
-    raise SystemExit(f"Competência ausente no espelho: {month}")
-print(days[-1])
-PY
-)
-release_url="${mirror}/${release}"
+if [[ -z $monthly_id ]]; then
+  release_url=$(resolve_source "$month" "$work/listagem.html")
+else
+  release_url=${CNPJ_MONTHLY_SOURCE:?Origem mensal obrigatória}
+fi
 if [[ -n $zip_prefix ]]; then
   cleanup_pid=
   if [[ $table == estabelecimentos && ${CNPJ_FREE_RUNNER_SPACE:-0} == 1 ]]; then
@@ -176,6 +187,7 @@ if [[ -n $zip_prefix ]]; then
     --input-file="$work/downloads.txt" --dir="$work/zips" --max-concurrent-downloads=8 \
     --split=1 --auto-file-renaming=false --file-allocation=none \
     --max-tries=4 --retry-wait=2 --summary-interval=0
+  echo "Download de $table: $(wc -c -- "$work/zips/"*.zip | awk 'END {print $1}') bytes"
   if [[ -n $cleanup_pid ]]; then
     wait "$cleanup_pid"
     df -h "$work"
@@ -210,6 +222,7 @@ if [[ -n $zip_prefix ]]; then
 else
   zip_url="${release_url}${zip}"
   step "Baixar $zip_url" curl -fsSL --retry 3 "$zip_url" -o "$work/$zip"
+  echo "Download de $table: $(wc -c < "$work/$zip") bytes"
   database="$work/$filename"
 rows=$(step "Importar $zip para $filename" python3 - "$table" "$work/$zip" "$database" <<'PY'
 import csv
@@ -307,6 +320,7 @@ if [[ $table == empresas && -f $work/sqlite/cnpj.bitmap ]]; then
 fi
 
 step "Revalidar o release antes do envio" check_release
+if [[ $table_complete == true ]]; then exit 0; fi
 if [[ -n $company_asset ]]; then
   echo "O SQLite de empresas foi publicado durante a importação. Execute novamente para complementar o release." >&2
   exit 1
@@ -323,7 +337,7 @@ if [[ $release_exists == true ]]; then
   for asset in "${missing[@]}"; do
     step "Enviar ${asset##*/} ao release $tag" gh release upload "$tag" -R "$repo" "$asset"
   done
-  if [[ $release_title == "$title — Qualificações" ]]; then
+  if [[ -z $monthly_id && $release_title == "$title — Qualificações" ]]; then
     step "Atualizar o título do release $tag" gh release edit "$tag" -R "$repo" --title "$title"
   fi
 else
@@ -332,7 +346,7 @@ else
     --notes "Tabela $table do CNPJ para $month ($rows linhas). [Dados de origem]($zip_url)" \
     "${assets[@]}"
 fi
-if [[ $table == estabelecimentos ]]; then
+if [[ -n $monthly_id || $table == estabelecimentos ]]; then
   verify_published_assets "${assets[@]}"
 elif [[ -f $bitmap_asset ]]; then
   verify_published_assets "$bitmap_asset"

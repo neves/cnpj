@@ -39,6 +39,10 @@ Quando a base tem um `cnpj.bitmap`, use `mise run raizes:consultar sqlite/2025-0
 - `mise run mes:publicar 2025-03` publica a base finalizada na tag `cnpj-2025-03` e verifica os anexos por SHA-256. Inclui o bitmap quando disponível e o diff quando concluído. Use `--preparar` para gerar os anexos localmente. Se a tag já tem um release publicado, a tarefa o reaproveita sem enviar novos anexos.
 - `mise run mes:compactar 2025-03` grava uma cópia Zstd em `sqlite/compressed/2025-03/` e **remove a pasta original** após verificar a cópia. Use o comando quando a base já tiver sido usada no diff do mês seguinte.
 
+### Publicar o mês inteiro pelo GitHub Actions
+
+Abra [Publicar todas as tabelas do CNPJ](https://github.com/neves/cnpj/actions/workflows/cnpj-publicar-mes.yml), clique em **Run workflow** e informe `mes` no formato `YYYY-MM`. As dez tabelas rodam em paralelo, cada uma com seu log. O release fica em rascunho até a conferência dos anexos. Se um job falhar, execute novamente para a mesma competência. O workflow reaproveita os anexos válidos do rascunho.
+
 ### Publicar uma tabela pelo GitHub Actions
 
 Para iniciar a execução manual, use uma conta com acesso de escrita ao repositório. [Documentação do GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
