@@ -28,6 +28,7 @@ esac
 tag="cnpj-$month"
 title="CNPJ — $month"
 filename="$table.sqlite"
+bitmap_filename=cnpj.bitmap.zst
 max_asset_bytes=1916238762
 step() {
   local label=$1 status=0 TIMEFORMAT
@@ -45,7 +46,8 @@ step() {
 }
 
 check_release() {
-  local result matches
+  local result matches bitmap_exists=false
+  company_asset=
   if ! result=$(gh release view "$tag" -R "$repo" --json name,isDraft,assets 2>&1); then
     if [[ $result == 'release not found' ]]; then
       release_exists=false
@@ -59,13 +61,24 @@ check_release() {
     echo "A competência $month possui um release em rascunho." >&2
     return 1
   fi
-  release_assets=$(jq --arg file "$filename" '[.assets[] | select(.name == $file or
-    .name == ($file + ".zst") or (.name | startswith($file + ".zst.part")))]' <<< "$result")
-  matches=$(jq 'length' <<< "$release_assets")
+  release_assets=$(jq --arg file "$filename" --arg bitmap "$bitmap_filename" --arg table "$table" \
+    '[.assets[] | select(.name == $file or .name == ($file + ".zst") or
+    (.name | startswith($file + ".zst.part")) or ($table == "empresas" and .name == $bitmap))]' <<< "$result")
+  matches=$(jq --arg bitmap "$bitmap_filename" '[.[] | select(.name != $bitmap)] | length' <<< "$release_assets")
+  if jq -e --arg bitmap "$bitmap_filename" 'any(.[]; .name == $bitmap)' <<< "$release_assets" > /dev/null; then
+    bitmap_exists=true
+  fi
   if [[ $table == estabelecimentos && $matches == 1 ]] &&
     jq -e --arg file "$filename" '.[0].name == ($file + ".zst.part1of2") or
       .[0].name == ($file + ".zst.part2of2")' <<< "$release_assets" > /dev/null; then
     echo "Conferindo parte já anexada ao release $tag após a compactação." >&2
+  elif [[ $table == empresas && $matches == 1 && $bitmap_exists == false ]]; then
+    company_asset=$(jq -ce --arg file "$filename" '.[] |
+      select((.name == $file or .name == ($file + ".zst")) and .state == "uploaded") |
+      {name,size,digest}' <<< "$release_assets") || {
+      echo "O release $tag não contém o SQLite de empresas em um único anexo válido." >&2
+      return 1
+    }
   elif (( matches > 0 )); then
     echo "A tabela $table já está anexada ao release $tag." >&2
     return 1
@@ -74,9 +87,55 @@ check_release() {
   release_title=$(jq -r .name <<< "$result")
 }
 
+check_asset() {
+  local name=${1##*/} size hash
+  size=$(stat -c %s "$1") || return
+  hash=$(sha256sum -- "$1") || return
+  jq -e --arg name "$name" --arg digest "sha256:${hash%% *}" --argjson size "$size" \
+    'any(.[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' \
+    <<< "$release_assets" > /dev/null
+}
+
+pack_bitmap() {
+  step "Compactar cnpj.bitmap" zstd -q -3 --check -o "$2" -- "$1"
+  step "Conferir o bitmap compactado" bash -o pipefail -c \
+    'zstd -qdc -- "$1" | cmp - "$2"' verify "$2" "$1"
+}
+
+verify_published_assets() {
+  release_assets=$(step "Consultar os anexos publicados" gh release view "$tag" -R "$repo" --json assets --jq '.assets')
+  local asset
+  for asset in "$@"; do
+    step "Conferir SHA-256 de ${asset##*/} no GitHub" check_asset "$asset"
+  done
+}
+
 step "Consultar release $tag e verificar $filename" check_release
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+root=$(cd "$(dirname "$0")/.." && pwd)
+bitmap_asset="$work/$bitmap_filename"
+if [[ -n $company_asset ]]; then
+  source_asset=$company_asset
+  source_name=$(jq -r .name <<< "$source_asset")
+  step "Baixar $source_name do release $tag" gh release download "$tag" -R "$repo" \
+    --pattern "$source_name" --dir "$work"
+  step "Conferir SHA-256 do SQLite baixado" check_asset "$work/$source_name"
+  if [[ $source_name == *.zst ]]; then
+    step "Extrair $filename" zstd -qd -o "$work/$filename" -- "$work/$source_name"
+  fi
+  step "Gerar cnpj.bitmap a partir do SQLite publicado" env CNPJ_LOG=console \
+    bun "$root/mise-tasks/raizes/gerar-bitmap.ts" "$month" "$work"
+  pack_bitmap "$work/cnpj.bitmap" "$bitmap_asset"
+  step "Revalidar o release antes do envio" check_release
+  if [[ $company_asset != "$source_asset" ]]; then
+    echo "O SQLite de empresas mudou durante a geração do bitmap." >&2
+    exit 1
+  fi
+  step "Enviar $bitmap_filename ao release $tag" gh release upload "$tag" -R "$repo" "$bitmap_asset"
+  verify_published_assets "$bitmap_asset"
+  exit
+fi
 mirror=${CNPJ_MIRROR_URL:-https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos}
 mirror=${mirror%/}
 step "Baixar a listagem do espelho" curl -fsSL --retry 3 "$mirror/" -o "$work/listagem.html"
@@ -121,7 +180,6 @@ if [[ -n $zip_prefix ]]; then
     wait "$cleanup_pid"
     df -h "$work"
   fi
-  root=$(cd "$(dirname "$0")/.." && pwd)
   step "Importar $partition_count ZIPs de $table e construir o SQLite definitivo" \
     env CNPJ_LOG=console CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
     bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
@@ -243,23 +301,21 @@ elif [[ $table == simples || -n $zip_prefix ]]; then
   printf '%s contém %s bytes\n' "${asset##*/}" "$(wc -c < "$asset")"
 fi
 if [[ $table != estabelecimentos ]]; then assets=("$asset"); fi
-
-check_part() {
-  local name=${1##*/} size hash
-  size=$(stat -c %s "$1") || return
-  hash=$(sha256sum -- "$1") || return
-  jq -e --arg name "$name" --arg digest "sha256:${hash%% *}" --argjson size "$size" \
-    'any(.[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' \
-    <<< "$release_assets" > /dev/null
-}
+if [[ $table == empresas && -f $work/sqlite/cnpj.bitmap ]]; then
+  pack_bitmap "$work/sqlite/cnpj.bitmap" "$bitmap_asset"
+  assets+=("$bitmap_asset")
+fi
 
 step "Revalidar o release antes do envio" check_release
+if [[ -n $company_asset ]]; then
+  echo "O SQLite de empresas foi publicado durante a importação. Execute novamente para complementar o release." >&2
+  exit 1
+fi
 if [[ $release_exists == true ]]; then
   missing=()
   for asset in "${assets[@]}"; do
-    if [[ $table == estabelecimentos ]] &&
-      jq -e --arg name "${asset##*/}" 'any(.[]; .name == $name)' <<< "$release_assets" > /dev/null; then
-      step "Conferir ${asset##*/} já anexado" check_part "$asset"
+    if jq -e --arg name "${asset##*/}" 'any(.[]; .name == $name)' <<< "$release_assets" > /dev/null; then
+      step "Conferir ${asset##*/} já anexado" check_asset "$asset"
     else
       missing+=("$asset")
     fi
@@ -277,8 +333,7 @@ else
     "${assets[@]}"
 fi
 if [[ $table == estabelecimentos ]]; then
-  release_assets=$(step "Consultar as partes publicadas" gh release view "$tag" -R "$repo" --json assets --jq '.assets')
-  for asset in "${assets[@]}"; do
-    step "Conferir SHA-256 de ${asset##*/} no GitHub" check_part "$asset"
-  done
+  verify_published_assets "${assets[@]}"
+elif [[ -f $bitmap_asset ]]; then
+  verify_published_assets "$bitmap_asset"
 fi

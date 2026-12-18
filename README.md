@@ -49,7 +49,9 @@ Para iniciar a execução manual, use uma conta com acesso de escrita ao reposit
 4. Abra a execução e expanda **Publicar SQLite da tabela** para acompanhar o progresso e ver a duração de cada etapa da publicação, inclusive a importação de cada ZIP.
 5. Após o sucesso, abra **Releases** e procure a tag `cnpj-YYYY-MM`. Em **Assets**, baixe o arquivo da tabela. No exemplo, o anexo é `empresas.sqlite.zst` no release `cnpj-2025-03`.
 
-Repita o processo para cada tabela desejada. O workflow preserva as tabelas já publicadas. Para `estabelecimentos`, baixe as duas partes e extraia o SQLite na ordem indicada pelos nomes.
+Repita o processo para cada tabela desejada. A execução de `empresas` também publica `cnpj.bitmap.zst` quando as raízes são numéricas. Para complementar um release que já tem o SQLite de empresas, execute `empresas` para a mesma competência.
+
+Para `estabelecimentos`, baixe as duas partes e extraia o SQLite na ordem indicada pelos nomes.
 
 ```bash
 cat estabelecimentos.sqlite.zst.part1of2 estabelecimentos.sqlite.zst.part2of2 |

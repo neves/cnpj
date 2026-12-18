@@ -2,19 +2,20 @@
 //MISE description="Gera cnpj.bitmap a partir de empresas.sqlite"
 //MISE alias="export-cnpj-bitmap"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+//USAGE arg "[diretorio]" help="Diretório que contém empresas.sqlite e recebe cnpj.bitmap"
 import { startTask, phase } from "../../lib/cnpj-log.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 startTask("raizes:gerar-bitmap", Bun.argv[2]);
 
-const args = Bun.argv.slice(2);
-if (args.length !== 1 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(args[0]))
-  throw new Error("Usage: mise run raizes:gerar-bitmap YYYY-MM");
-const month = args[0];
+const [month, directory, ...extra] = Bun.argv.slice(2);
+if (!month || extra.length || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+  throw new Error("Usage: mise run raizes:gerar-bitmap YYYY-MM [DIRETORIO]");
 const project = resolve(import.meta.dir, "../..");
-const source = join(project, "sqlite", month, "empresas.sqlite");
-const output = join(project, "sqlite", month, "cnpj.bitmap");
+const folder = directory ? resolve(directory) : join(project, "sqlite", month);
+const source = join(folder, "empresas.sqlite");
+const output = join(folder, "cnpj.bitmap");
 const bits = Buffer.alloc(100_000_000 / 8);
 using db = new Database(source, { readonly: true });
 const end = phase("bitmap.build");
