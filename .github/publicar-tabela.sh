@@ -183,10 +183,21 @@ if [[ -n $zip_prefix ]]; then
     printf '%s%s\n  out=%s\n' "$release_url" "$zip" "$zip"
   done > "$work/downloads.txt"
   partition_count=${#partitions[@]}
-  step "Baixar $partition_count ZIPs de $table (até 8 em paralelo)" aria2c --no-conf \
-    --input-file="$work/downloads.txt" --dir="$work/zips" --max-concurrent-downloads=8 \
-    --split=1 --auto-file-renaming=false --file-allocation=none \
-    --max-tries=4 --retry-wait=2 --summary-interval=0
+  download_zips() {
+    timeout -k 10s 4m aria2c --no-conf \
+      --input-file="$1" --save-session="$work/pending.txt" --dir="$work/zips" \
+      --max-concurrent-downloads=8 --continue=true --split=1 \
+      --auto-file-renaming=false --file-allocation=none --lowest-speed-limit=256K \
+      --connect-timeout=15 --timeout=30 --max-tries=4 --retry-wait=2 --summary-interval=0
+  }
+  if step "Baixar $partition_count ZIPs de $table (até 8 em paralelo)" download_zips "$work/downloads.txt"; then
+    :
+  else
+    status=$?
+    if [[ ! -s $work/pending.txt ]]; then exit "$status"; fi
+    mv -- "$work/pending.txt" "$work/retry.txt"
+    step "Retomar ZIPs pendentes de $table" download_zips "$work/retry.txt"
+  fi
   echo "Download de $table: $(wc -c -- "$work/zips/"*.zip | awk 'END {print $1}') bytes"
   if [[ -n $cleanup_pid ]]; then
     wait "$cleanup_pid"
