@@ -32,6 +32,12 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     );
     for (const folder of ["mise-tasks", "lib"])
       await cp(join(root, folder), join(project, folder), { recursive: true });
+    await Bun.write(join(project, "mise-tasks/mes/publicar"), `#!/usr/bin/env bash
+set -eu
+test -f "sqlite/.monthly/$1.diff.json"
+test -z "$(find "tmp/zips/$1" -name '*.zip' -print -quit)"
+printf 'Publicando %s\n' "$1"
+`);
     function status() {
       const result = Bun.spawnSync([
         "bun",
@@ -109,9 +115,9 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
       CNPJ_MIRROR_URL: `http://localhost:${server.port}`,
     };
     delete env.CNPJ_DOWNLOAD_JOBS;
-    const runMonth = async (jobs?: string) => {
+    const runMonth = async (jobs?: string, localOnly = false) => {
       const child = Bun.spawn(
-        ["bun", join(project, "mise-tasks/mes/processar.ts"), "2024-01"],
+        ["bun", join(project, "mise-tasks/mes/processar.ts"), "2024-01", ...(localOnly ? ["--sem-publicar"] : [])],
         {
           cwd: project,
           env: jobs === undefined ? env : { ...env, CNPJ_DOWNLOAD_JOBS: jobs },
@@ -151,6 +157,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     await Bun.write(checker, 'throw new Error("forced validation failure")');
     const rejected = await runMonth();
     expect(rejected.exitCode).not.toBe(0);
+    expect(rejected.stdout).not.toContain("Publicando");
     expect(requests).toEqual(["/2023-12-15/Socios0.zip"]);
     expect(rejected.stderr).toContain("forced validation failure");
     expect(rejected.stdout).toMatch(
@@ -190,6 +197,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
     const result = await runMonth();
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("via hash index");
+    expect(result.stdout).toContain("Publicando 2024-01");
     expect(
       result.stdout
         .split("\n")
@@ -291,6 +299,9 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
       digest,
     );
     expect((await runMonth()).exitCode).toBe(0);
+    const local = await runMonth(undefined, true);
+    expect(local.exitCode).toBe(0);
+    expect(local.stdout).not.toContain("Publicando");
     expect((await Bun.file(target).stat()).mtimeMs).toBe(before);
     const check = () =>
       Bun.spawnSync([

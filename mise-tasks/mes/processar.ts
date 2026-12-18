@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
-//MISE description="Prepara dois meses, valida o diff e remove os ZIPs usados"
+//MISE description="Prepara dois meses, valida o diff e publica a competência"
 //MISE alias="monthly-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
+//USAGE flag "--sem-publicar" help="Conclui o fluxo local sem enviar um release ao GitHub"
 import { startTask, phase, childUsage, event } from "../../lib/cnpj-log.ts";
 import { checkZips, goodZip } from "../../lib/cnpj-archive.ts";
 import { indexedRowCount } from "../../lib/cnpj-hash.ts";
@@ -369,7 +370,7 @@ async function monthly(month: string, prev: string) {
   console.log(`Validated ${database(month)} and ${target}`);
 }
 if (args.includes("--help")) {
-  console.log("Usage: mise run mes:processar YYYY-MM");
+  console.log("Usage: mise run mes:processar YYYY-MM [--sem-publicar]");
   process.exit(0);
 }
 const keepZips = Bun.env.CNPJ_KEEP_ZIPS === "1";
@@ -378,13 +379,16 @@ if (!/^[1-9]\d*$/.test(downloadJobs) || Number(downloadJobs) > 2147483647)
   throw new Error(
     "CNPJ_DOWNLOAD_JOBS must be an integer between 1 and 2147483647",
   );
-const month = args.at(-1);
-if (!month || args.length !== (args[0] === "--locked" ? 2 : 1))
+const locked = args[0] === "--locked";
+const localOnly = !locked && args.includes("--sem-publicar");
+const positional = (locked ? args.slice(1) : args).filter((arg) => arg !== "--sem-publicar");
+const [month] = positional;
+if (!month || positional.length !== 1 || args.length !== 1 + Number(locked) + Number(localOnly))
   throw new Error("Uso: mise run mes:processar YYYY-MM");
 const prev = previousMonth(month);
-if (args.includes("--locked")) startTask("mes:processar", month);
+if (locked) startTask("mes:processar", month);
 await mkdir(stateDir, { recursive: true });
-if (!args.includes("--locked")) {
+if (!locked) {
   // Timestamp the entire locked workflow, including shell and SQLite output.
   const child = spawn(
     "flock",
@@ -415,4 +419,7 @@ if (!args.includes("--locked")) {
   }
   const [code] = await once(child, "close");
   process.exitCode = code ?? 1;
+  // The release task takes the same lock while packaging the validated files.
+  if (code === 0 && !localOnly)
+    run(["bash", join(tasks, "mes/publicar"), month]);
 } else await monthly(month, prev);

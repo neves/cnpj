@@ -10,7 +10,7 @@ mise run mes:status 2025-03     # Consulta o que já existe e sugere o próximo 
 mise run mes:processar 2025-03  # Inicia ou retoma o fluxo mensal completo
 ```
 
-**Para processar um mês, basta executar `mes:processar`.** Se o processo parar, repita o mesmo comando. Depois de validar a comparação, a rotina remove os ZIPs usados nas cargas que preparou. Para conservar os arquivos de origem, use `CNPJ_KEEP_ZIPS=1 mise run mes:processar 2025-03` ou a [carga manual](#carga-manual-com-zips-locais).
+**Para processar um mês, basta executar `mes:processar`.** Se o processo parar, repita o mesmo comando. Depois de validar a comparação, a rotina remove os ZIPs usados nas cargas que preparou e publica o release via `mes:publicar`. Para um fluxo apenas local, passe `--sem-publicar`. Para conservar os arquivos de origem, use `CNPJ_KEEP_ZIPS=1 mise run mes:processar 2025-03` ou a [carga manual](#carga-manual-com-zips-locais).
 
 Use `mise tasks` para listar os comandos e `mise run base:validar --help` para ver um exemplo de ajuda por tarefa. Os nomes antigos continuam disponíveis como aliases de `mise run`. Se um script chama os arquivos diretamente, atualize o caminho para a nova subpasta de `mise-tasks/`.
 
@@ -59,7 +59,7 @@ A importação inclui a transformação. A validação padrão confere o esquema
 | --- | --- | --- |
 | `ajuda` | Consultar a sequência de comandos | Apenas o projeto |
 | `mes:status YYYY-MM` | Consultar o progresso local | Apenas o projeto |
-| `mes:processar YYYY-MM` | Processar ou retomar um mês | Acesso ao espelho para publicações pendentes |
+| `mes:processar YYYY-MM` | Processar ou retomar um mês e publicar o release | Acesso ao espelho e, salvo com `--sem-publicar`, `zstd` e `gh` autenticado |
 | `mes:comparar YYYY-MM` | Gerar ou retomar só o diff | Bases atual e anterior com os mesmos ZIPs no inventário |
 | `mes:publicar YYYY-MM` | Publicar a base como um GitHub Release | Base SQLite finalizada, `zstd` e `gh` autenticado |
 | `mes:compactar YYYY-MM` | Arquivar em Zstd e **remover a pasta original** | Base que já não será usada no próximo diff |
@@ -128,6 +128,8 @@ As demais tabelas usam nível 3. A tarefa calcula a quantidade de partes pelo ta
 ## Desempenho e diagnóstico
 
 Veja a [medição de fevereiro de 2025](docs/desempenho-2025-02.md) para comparar as etapas, a duração da retomada e o custo dos logs.
+
+Em abril de 2025, o teste de geração do índice de estabelecimentos durante a inserção final reduziu as leituras físicas da etapa de reconstrução e indexação de 30,14 GB para 24,86 GB. O tempo dessa etapa subiu de 10min14s para 11min45s. A execução experimental foi interrompida ao atingir os 23min23s da carga de referência, conforme o limite do benchmark. A geração do índice continua em uma etapa separada.
 
 `base:importar` tenta compilar o leitor nativo com `cc`, SQLite e libzip (incluindo cabeçalhos de desenvolvimento). Ele descompacta o ZIP, converte Latin-1 e grava os valores tipados diretamente no SQLite, sem criar um CSV intermediário ou uma tabela de texto bruto. Cada processo grava uma categoria por vez, na ordem dos arquivos. O leitor descarta bytes NUL de preenchimento no fim dos campos e registra a quantidade em `paddingBytes`. As linhas e o ponto de retomada de cada ZIP são confirmados na mesma transação. O SQLite continua em disco, com sincronização completa. Os novos bancos das quatro maiores categorias usam páginas de 16 KiB.
 

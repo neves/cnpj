@@ -16,6 +16,7 @@ Fluxo mensal
      (inclui base:transformar, hashes e índices) e depois base:validar.
   2. Executa mes:comparar para gerar o diff entre as duas bases.
   3. Valida o diff e remove os ZIPs usados nas cargas validadas.
+  4. Publica o release da competência. Use --sem-publicar para um fluxo local.
 
 Carga manual com ZIPs locais
   mise run base:importar tmp/zips/2025-03
