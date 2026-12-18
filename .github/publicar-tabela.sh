@@ -303,7 +303,10 @@ printf '%s contém %s linhas (%s bytes)\n' "$filename" "$rows" "$(wc -c < "$data
 asset="$database"
 if [[ $table == estabelecimentos ]]; then
   asset="$database.zst"
-  step "Compactar $filename com Zstd nível 9" zstd -q -9 -T2 --check -o "$asset" -- "$database"
+  database_bytes=$(stat -c %s "$database")
+  level=9
+  if (( database_bytes > 11000000000 )); then level=10; fi
+  step "Compactar $filename com Zstd nível $level" zstd -q "-$level" -T2 --check -o "$asset" -- "$database"
   half_bytes=$(( ($(stat -c %s "$asset") + 1) / 2 ))
   if (( half_bytes > max_asset_bytes )); then
     echo "O SQLite compactado excede o limite para dois anexos." >&2
