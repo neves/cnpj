@@ -306,9 +306,9 @@ if [[ $table == estabelecimentos ]]; then
   database_bytes=$(stat -c %s "$database")
   level=9
   if (( database_bytes > 12000000000 )); then
-    level=12
+    level=13
   elif (( database_bytes > 11500000000 )); then
-    level=11
+    level=12
   elif (( database_bytes > 11000000000 )); then
     level=10
   fi
