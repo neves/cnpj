@@ -87,8 +87,12 @@ if [[ $table == socios ]]; then
   mkdir "$work/zips"
   for partition in {0..9}; do
     zip="Socios$partition.zip"
-    step "Baixar ${release_url}${zip}" curl -fsSL --retry 3 "${release_url}${zip}" -o "$work/zips/$zip"
-  done
+    printf '%s%s\n  out=%s\n' "$release_url" "$zip" "$zip"
+  done > "$work/downloads.txt"
+  step "Baixar os dez ZIPs de sócios (até 8 em paralelo)" aria2c --no-conf \
+    --input-file="$work/downloads.txt" --dir="$work/zips" --max-concurrent-downloads=8 \
+    --split=1 --auto-file-renaming=false --file-allocation=none \
+    --max-tries=4 --retry-wait=2 --summary-interval=0
   root=$(cd "$(dirname "$0")/.." && pwd)
   step "Importar os dez ZIPs de sócios e criar o índice por CNPJ" \
     env CNPJ_LOG=0 CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
