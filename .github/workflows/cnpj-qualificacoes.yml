@@ -1,4 +1,4 @@
-name: Publicar Qualificações CNPJ
+name: Publicar tabela CNPJ
 
 on:
   workflow_dispatch:
@@ -7,6 +7,14 @@ on:
         description: Competência no formato YYYY-MM
         required: true
         type: string
+      tabela:
+        description: Tabela a publicar
+        required: true
+        type: choice
+        default: qualificacoes
+        options:
+          - qualificacoes
+          - motivos
 
 permissions:
   contents: write
@@ -16,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  qualificacoes:
+  publicar:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,8 +36,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y jq sqlite3 unzip libsqlite3-dev libzip-dev
           bun install --frozen-lockfile
-      - name: Publicar SQLite de qualificações
+      - name: Publicar SQLite da tabela
         env:
           GH_TOKEN: ${{ github.token }}
           MES: ${{ inputs.mes }}
-        run: bash .github/publicar-qualificacoes.sh "$MES" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          TABELA: ${{ inputs.tabela }}
+        run: bash .github/publicar-tabela.sh "$MES" "$TABELA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
