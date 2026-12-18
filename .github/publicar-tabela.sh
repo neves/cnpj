@@ -24,6 +24,19 @@ esac
 tag="cnpj-$month"
 title="CNPJ — $month"
 filename="$table.sqlite"
+step() {
+  local label=$1 started=$SECONDS status
+  shift
+  printf '>> %s\n' "$label" >&2
+  if "$@"; then
+    printf 'OK %s (%ss)\n' "$label" "$((SECONDS - started))" >&2
+  else
+    status=$?
+    printf 'ERRO %s (%ss, código %s)\n' "$label" "$((SECONDS - started))" "$status" >&2
+    return "$status"
+  fi
+}
+
 check_release() {
   local result
   if ! result=$(gh release view "$tag" -R "$repo" --json name,isDraft,assets 2>&1); then
@@ -32,29 +45,29 @@ check_release() {
       return
     fi
     printf '%s\n' "$result" >&2
-    exit 1
+    return 1
   fi
   if jq -e '.isDraft' <<< "$result" > /dev/null; then
     echo "A competência $month possui um release em rascunho." >&2
-    exit 1
+    return 1
   fi
   if jq -e --arg file "$filename" 'any(.assets[]; .name == $file or
     .name == ($file + ".zst") or (.name | startswith($file + ".zst.part")))' \
     <<< "$result" > /dev/null; then
     echo "A tabela $table já está anexada ao release $tag." >&2
-    exit 1
+    return 1
   fi
   release_exists=true
   release_title=$(jq -r .name <<< "$result")
 }
 
-check_release
+step "Consultar release $tag e verificar $filename" check_release
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mirror=${CNPJ_MIRROR_URL:-https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos}
 mirror=${mirror%/}
-curl -fsSL --retry 3 "$mirror/" -o "$work/listagem.html"
-release=$(python3 - "$month" "$work/listagem.html" <<'PY'
+step "Baixar a listagem do espelho" curl -fsSL --retry 3 "$mirror/" -o "$work/listagem.html"
+release=$(step "Localizar a publicação de $month" python3 - "$month" "$work/listagem.html" <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -68,15 +81,23 @@ print(days[-1])
 PY
 )
 zip_url="${mirror}/${release}${zip}"
-curl -fsSL --retry 3 "$zip_url" -o "$work/$zip"
+step "Baixar $zip_url" curl -fsSL --retry 3 "$zip_url" -o "$work/$zip"
 database="$work/$filename"
-rows=$(python3 - "$table" "$work/$zip" "$database" <<'PY'
+rows=$(step "Importar $zip para $filename" python3 - "$table" "$work/$zip" "$database" <<'PY'
 import csv
 import io
 import sqlite3
 import sys
+import time
 import zipfile
-from contextlib import closing
+from contextlib import closing, contextmanager
+
+@contextmanager
+def step(label):
+    print(f">> {label}", file=sys.stderr, flush=True)
+    started = time.monotonic()
+    yield
+    print(f"OK {label} ({time.monotonic() - started:.3f}s)", file=sys.stderr, flush=True)
 
 def numeric(value):
     return int(value) if len(value) <= 18 and value.isascii() and value.isdecimal() else value
@@ -106,33 +127,38 @@ with zipfile.ZipFile(archive) as zip_file:
             db.execute("PRAGMA page_size=16384")
             db.execute("PRAGMA temp_store=FILE")
             db.execute(f"CREATE TEMP TABLE staging ({columns})")
-            db.executemany("INSERT INTO staging VALUES (?, ?, ?, ?, ?, ?, ?)", simples_rows(reader))
-            db.execute(f"CREATE TABLE simples ({columns}, PRIMARY KEY (cnpj_basico)) WITHOUT ROWID")
-            count = db.execute("INSERT INTO simples SELECT * FROM staging ORDER BY cnpj_basico").rowcount
+            with step("Carregar CSV de Simples no staging"):
+                db.executemany("INSERT INTO staging VALUES (?, ?, ?, ?, ?, ?, ?)", simples_rows(reader))
+            with step("Ordenar e gravar a tabela definitiva de Simples"):
+                db.execute(f"CREATE TABLE simples ({columns}, PRIMARY KEY (cnpj_basico)) WITHOUT ROWID")
+                count = db.execute("INSERT INTO simples SELECT * FROM staging ORDER BY cnpj_basico").rowcount
         else:
             db.execute(f"CREATE TABLE {table} (codigo, descricao)")
             count = db.executemany(f"INSERT INTO {table} VALUES (?, ?)", domain_rows(reader)).rowcount
-        if not count or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-            raise SystemExit(f"Banco inválido ou vazio: {table}")
+        with step("Validar a integridade do SQLite (quick_check)"):
+            if not count or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                raise SystemExit(f"Banco inválido ou vazio: {table}")
 print(count)
 PY
 )
+printf '%s contém %s linhas (%s bytes)\n' "$filename" "$rows" "$(wc -c < "$database")"
 
 asset="$database"
 if [[ $table == simples ]]; then
   asset="$database.zst"
-  zstd -q -3 -T2 --check -o "$asset" -- "$database"
-  zstd -qdc -- "$asset" | cmp - "$database"
+  step "Compactar $filename com Zstd nível 3" zstd -q -3 -T2 --check -o "$asset" -- "$database"
+  step "Conferir a cópia compactada" bash -o pipefail -c 'zstd -qdc -- "$1" | cmp - "$2"' verify "$asset" "$database"
+  printf '%s contém %s bytes\n' "${asset##*/}" "$(wc -c < "$asset")"
 fi
 
-check_release
+step "Revalidar o release antes do envio" check_release
 if [[ $release_exists == true ]]; then
-  gh release upload "$tag" -R "$repo" "$asset"
+  step "Enviar ${asset##*/} ao release $tag" gh release upload "$tag" -R "$repo" "$asset"
   if [[ $release_title == "$title — Qualificações" ]]; then
-    gh release edit "$tag" -R "$repo" --title "$title"
+    step "Atualizar o título do release $tag" gh release edit "$tag" -R "$repo" --title "$title"
   fi
 else
-  gh release create "$tag" -R "$repo" --target "$commit" --latest=false \
+  step "Criar o release $tag e enviar ${asset##*/}" gh release create "$tag" -R "$repo" --target "$commit" --latest=false \
     --title "$title" \
     --notes "Tabela $table do CNPJ para $month ($rows linhas). [ZIP de origem]($zip_url)" \
     "$asset"
