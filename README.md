@@ -37,8 +37,24 @@ Quando a base tem um `cnpj.bitmap`, use `mise run raizes:consultar sqlite/2025-0
 ## Publicar e arquivar
 
 - `mise run mes:publicar 2025-03` publica a base finalizada na tag `cnpj-2025-03` e verifica os anexos por SHA-256. Inclui o bitmap quando disponível e o diff quando concluído. Use `--preparar` para gerar os anexos localmente. Se a tag já tem um release publicado, a tarefa o reaproveita sem enviar novos anexos.
-- O workflow [Publicar SQLite mensal do CNPJ](.github/workflows/cnpj-publicar-tabela.yml) publica uma tabela por execução. Informe a competência e escolha uma das tabelas oferecidas pelo workflow. O log mostra o tempo de cada etapa, inclusive de cada ZIP na importação particionada.
 - `mise run mes:compactar 2025-03` grava uma cópia Zstd em `sqlite/compressed/2025-03/` e **remove a pasta original** após verificar a cópia. Use o comando quando a base já tiver sido usada no diff do mês seguinte.
+
+### Publicar uma tabela pelo GitHub Actions
+
+Para iniciar a execução manual, use uma conta com acesso de escrita ao repositório. [Documentação do GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+1. Na aba **Actions**, abra o workflow [Publicar SQLite mensal do CNPJ](https://github.com/neves/cnpj/actions/workflows/cnpj-publicar-tabela.yml).
+2. Clique em **Run workflow** e selecione a branch.
+3. Preencha **mes** no formato `YYYY-MM` e escolha **tabela**. Por exemplo, use `2025-03` e `empresas`. Clique novamente em **Run workflow** para iniciar.
+4. Abra a execução e expanda **Publicar SQLite da tabela** para acompanhar o progresso e ver a duração de cada etapa da publicação, inclusive a importação de cada ZIP.
+5. Após o sucesso, abra **Releases** e procure a tag `cnpj-YYYY-MM`. Em **Assets**, baixe o arquivo da tabela. No exemplo, o anexo é `empresas.sqlite.zst` no release `cnpj-2025-03`.
+
+Repita o processo para cada tabela desejada. O workflow preserva as tabelas já publicadas. Para `estabelecimentos`, baixe as duas partes e extraia o SQLite na ordem indicada pelos nomes.
+
+```bash
+cat estabelecimentos.sqlite.zst.part1of2 estabelecimentos.sqlite.zst.part2of2 |
+  zstd -d -o estabelecimentos.sqlite
+```
 
 ## Referências
 

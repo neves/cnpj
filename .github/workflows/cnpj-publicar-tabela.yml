@@ -16,6 +16,7 @@ on:
         options:
           - cnaes
           - empresas
+          - estabelecimentos
           - municipios
           - motivos
           - naturezas
@@ -38,10 +39,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Liberar espaço para a carga de estabelecimentos
+        if: inputs.tabela == 'estabelecimentos'
+        run: |
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache
+          df -h "${TMPDIR:-/tmp}"
       - uses: oven-sh/setup-bun@v2
-        if: inputs.tabela == 'socios' || inputs.tabela == 'empresas'
+        if: inputs.tabela == 'socios' || inputs.tabela == 'empresas' || inputs.tabela == 'estabelecimentos'
       - name: Preparar importador nativo
-        if: inputs.tabela == 'socios' || inputs.tabela == 'empresas'
+        if: inputs.tabela == 'socios' || inputs.tabela == 'empresas' || inputs.tabela == 'estabelecimentos'
         run: |
           sudo apt-get update
           sudo apt-get install -y sqlite3 unzip libsqlite3-dev libzip-dev
