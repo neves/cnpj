@@ -389,6 +389,7 @@ const prev = previousMonth(month);
 if (locked) startTask("mes:processar", month);
 await mkdir(stateDir, { recursive: true });
 if (!locked) {
+  Bun.env.CNPJ_RUN_ID ??= Bun.randomUUIDv7();
   // Timestamp the entire locked workflow, including shell and SQLite output.
   const child = spawn(
     "flock",

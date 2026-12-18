@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { indexedRowCount } from "./cnpj-hash.ts";
 import { layouts } from "./cnpj-layout.ts";
+import { phase, startTask } from "./cnpj-log.ts";
 import { previousMonth, readJson, snapshotStamp, stamp } from "./cnpj-month.ts";
 
 const maxAssetBytes = 1_916_238_762;
@@ -30,6 +31,27 @@ async function command(args: string[], capture = false) {
   return output;
 }
 
+async function fileCommand(
+  stage: "release.compress" | "release.upload",
+  file: string,
+  bytes: number,
+  args: string[],
+  compressionLevel?: number,
+) {
+  const end = phase(stage, { file, bytes, compressionLevel });
+  const started = performance.now();
+  let failed = true;
+  try {
+    await command(args);
+    failed = false;
+  } finally {
+    end({}, failed);
+    const seconds = ((performance.now() - started) / 1000).toFixed(3);
+    const action = stage === "release.compress" ? "Compactação" : "Upload";
+    console.log(`${action} de ${file} ${failed ? "falhou após" : "levou"} ${seconds}s`);
+  }
+}
+
 async function describeAsset(dir: string, file: string): Promise<Asset> {
   const data = Bun.file(join(dir, file));
   const hasher = new Bun.CryptoHasher("sha256");
@@ -47,7 +69,9 @@ async function pack(source: string, name: string, work: string) {
     ? establishmentCompression.find(({ maxBytes }) => bytes <= maxBytes)!.level
     : 3;
   console.log(`Compactando ${name} (${bytes} bytes, Zstd nível ${level})`);
-  await command(["zstd", "-q", `-${level}`, "-T2", "--check", "-o", path, "--", source]);
+  await fileCommand("release.compress", name, bytes, [
+    "zstd", "-q", `-${level}`, "-T2", "--check", "-o", path, "--", source,
+  ], level);
   const packedBytes = (await stat(path)).size;
   const count = Math.ceil(packedBytes / maxAssetBytes);
   if (count > 1000) throw new Error(`Partes demais: ${name}`);
@@ -124,7 +148,9 @@ async function publish(tag: string, repo: string, month: string, work: string, a
   for (const asset of assets) {
     if (uploaded.has(asset.file)) continue;
     console.log(`Enviando ${asset.file} (${asset.bytes} bytes)`);
-    await command(["gh", "release", "upload", tag, "-R", repo, join(work, asset.file)]);
+    await fileCommand("release.upload", asset.file, asset.bytes, [
+      "gh", "release", "upload", tag, "-R", repo, join(work, asset.file),
+    ]);
   }
   const remote = await remoteAssets();
   if (remote.length !== assets.length || remote.some((asset) => {
@@ -144,6 +170,7 @@ const [month, ...flags] = Bun.argv.slice(2);
 if (!month || (flags.length && !(flags.length === 1 && flags[0] === "--preparar")))
   throw new Error("Uso: mise run mes:publicar YYYY-MM [--preparar]");
 const prev = previousMonth(month);
+startTask("mes:publicar", month);
 const prepare = flags.includes("--preparar");
 const root = resolve(import.meta.dir, "..");
 const source = join(root, "sqlite", month);

@@ -117,6 +117,8 @@ A tarefa publica a tag `cnpj-YYYY-MM` no repositório GitHub do projeto. Ela pre
 
 Para preparar os anexos localmente, use `mise run mes:publicar 2025-02 --preparar`. A tarefa imprime a pasta em `tmp/` com os arquivos prontos e preserva os SQLite de origem.
 
+O terminal e o log de desempenho registram o tempo de compactação de cada arquivo e o de upload de cada anexo, inclusive as tentativas que falham. No JSON Lines, consulte `release.compress`, `release.upload` e o campo `elapsedMs`. A medição da compactação cobre o comando Zstd. O tempo de upload cobre o comando `gh release upload` por anexo.
+
 | Tamanho original de `estabelecimentos.sqlite` | Nível Zstd |
 | --- | ---: |
 | Até 8 GiB | 3 |

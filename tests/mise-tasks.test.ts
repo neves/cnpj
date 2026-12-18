@@ -7,10 +7,11 @@ import { layouts } from "../lib/cnpj-layout.ts";
 
 test("Mise orienta a carga manual, consulta de raízes e arquivamento", async () => {
   const project = await mkdtemp(join(tmpdir(), "cnpj-tasks-"));
+  const releaseLog = join(project, "release.jsonl");
   function run(task: string, ...args: string[]) {
     const result = Bun.spawnSync(["mise", "run", task, ...args], {
       cwd: project,
-      env: { ...Bun.env, CNPJ_NATIVE_HASH: "0" },
+      env: { ...Bun.env, CNPJ_NATIVE_HASH: "0", CNPJ_LOG: "1", CNPJ_LOG_FILE: releaseLog },
     });
     if (result.exitCode) throw new Error(result.stderr.toString());
     return result.stdout.toString();
@@ -66,6 +67,36 @@ test("Mise orienta a carga manual, consulta de raízes e arquivamento", async ()
     expect(release.diff_base).toBe("2024-11");
     expect(release.arquivos.find(({ file }: { file: string }) => file === "estabelecimentos.sqlite"))
       .toMatchObject({ rows: 1, nivel_zstd: 3, assets: [{ file: "estabelecimentos.sqlite.zst" }] });
+    const fakeBin = join(project, "bin");
+    await mkdir(fakeBin);
+    await Bun.write(join(fakeBin, "gh"), `#!/usr/bin/env bash
+case "$1 $2" in
+  "repo view") echo '{"nameWithOwner":"test/cnpj"}' ;;
+  "release view") echo '{"databaseId":1,"isDraft":true}' ;;
+  "api --paginate") echo '[[]]' ;;
+  "release upload") [[ ${"${!#}"} == */empresas.sqlite.zst ]] ;;
+  *) exit 2 ;;
+esac
+`);
+    const mock = Bun.spawnSync(["chmod", "+x", join(fakeBin, "gh")]);
+    expect(mock.exitCode).toBe(0);
+    const upload = Bun.spawnSync(["bun", join(project, "lib/cnpj-release.ts"), current], {
+      cwd: project,
+      env: { ...Bun.env, PATH: fakeBin + ":" + Bun.env.PATH, CNPJ_NATIVE_HASH: "0",
+        CNPJ_LOG: "1", CNPJ_LOG_FILE: releaseLog },
+    });
+    expect(upload.exitCode).toBe(1);
+    const events = (await Bun.file(releaseLog).text()).trim().split("\n").map((line) => JSON.parse(line));
+    expect(events).toContainEqual(expect.objectContaining({
+      stage: "release.compress", event: "end", file: "estabelecimentos.sqlite",
+      compressionLevel: 3, elapsedMs: expect.any(Number),
+    }));
+    expect(events).toContainEqual(expect.objectContaining({
+      stage: "release.upload", event: "end", file: "empresas.sqlite.zst", elapsedMs: expect.any(Number),
+    }));
+    expect(events).toContainEqual(expect.objectContaining({
+      stage: "release.upload", event: "error", file: "estabelecimentos.sqlite.zst", elapsedMs: expect.any(Number),
+    }));
     {
       using db = new Database(
         join(project, "sqlite/2024-12/_cnpj_import.sqlite"),
