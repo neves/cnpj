@@ -95,6 +95,12 @@ PY
 )
 release_url="${mirror}/${release}"
 if [[ -n $zip_prefix ]]; then
+  cleanup_pid=
+  if [[ $table == estabelecimentos && ${CNPJ_FREE_RUNNER_SPACE:-0} == 1 ]]; then
+    step "Liberar espaço para a carga de estabelecimentos" sudo -n rm -rf -- \
+      /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache &
+    cleanup_pid=$!
+  fi
   zip_url=$release_url
   mkdir "$work/zips"
   partitions=({0..9})
@@ -111,6 +117,10 @@ if [[ -n $zip_prefix ]]; then
     --input-file="$work/downloads.txt" --dir="$work/zips" --max-concurrent-downloads=8 \
     --split=1 --auto-file-renaming=false --file-allocation=none \
     --max-tries=4 --retry-wait=2 --summary-interval=0
+  if [[ -n $cleanup_pid ]]; then
+    wait "$cleanup_pid"
+    df -h "$work"
+  fi
   root=$(cd "$(dirname "$0")/.." && pwd)
   step "Importar $partition_count ZIPs de $table e construir o SQLite definitivo" \
     env CNPJ_LOG=console CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
