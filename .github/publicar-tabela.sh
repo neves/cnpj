@@ -10,15 +10,17 @@ if [[ ! $month =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
   echo "Competência inválida. Use YYYY-MM." >&2
   exit 1
 fi
+zip_prefix=
 case "$table" in
   cnaes) zip=Cnaes.zip ;;
+  empresas) zip_prefix=Empresas ;;
   municipios) zip=Municipios.zip ;;
   qualificacoes) zip=Qualificacoes.zip ;;
   motivos) zip=Motivos.zip ;;
   naturezas) zip=Naturezas.zip ;;
   paises) zip=Paises.zip ;;
   simples) zip=Simples.zip ;;
-  socios) ;;
+  socios) zip_prefix=Socios ;;
   *) echo "Tabela inválida: $table" >&2; exit 1 ;;
 esac
 
@@ -82,29 +84,35 @@ print(days[-1])
 PY
 )
 release_url="${mirror}/${release}"
-if [[ $table == socios ]]; then
+if [[ -n $zip_prefix ]]; then
   zip_url=$release_url
   mkdir "$work/zips"
   for partition in {0..9}; do
-    zip="Socios$partition.zip"
+    zip="$zip_prefix$partition.zip"
     printf '%s%s\n  out=%s\n' "$release_url" "$zip" "$zip"
   done > "$work/downloads.txt"
-  step "Baixar os dez ZIPs de sócios (até 8 em paralelo)" aria2c --no-conf \
+  step "Baixar os dez ZIPs de $table (até 8 em paralelo)" aria2c --no-conf \
     --input-file="$work/downloads.txt" --dir="$work/zips" --max-concurrent-downloads=8 \
     --split=1 --auto-file-renaming=false --file-allocation=none \
     --max-tries=4 --retry-wait=2 --summary-interval=0
   root=$(cd "$(dirname "$0")/.." && pwd)
-  step "Importar os dez ZIPs de sócios e criar o índice por CNPJ" \
+  step "Importar os dez ZIPs de $table e construir o SQLite definitivo" \
     env CNPJ_LOG=0 CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
     bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
   database="$work/sqlite/$filename"
-  integrity=$(step "Validar o SQLite de sócios" sqlite3 -batch -bail -readonly "$database" 'PRAGMA quick_check;')
+  integrity=$(step "Validar o SQLite de $table" sqlite3 -batch -bail -readonly "$database" 'PRAGMA quick_check;')
   [[ $integrity == ok ]] || { printf '%s\n' "$integrity" >&2; exit 1; }
-  rows=$(step "Contar as linhas de sócios" sqlite3 -batch -bail -readonly "$database" 'SELECT count(*) FROM socios;')
+  rows=$(step "Contar as linhas de $table" sqlite3 -batch -bail -readonly "$database" "SELECT count(*) FROM $table;")
   expected=$(sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
     "SELECT sum(rows) FROM _cnpj_import WHERE done=1 HAVING count(*)=10;")
+  if [[ $table == empresas && -n $expected ]]; then
+    removed=$(sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
+      'SELECT removed FROM _cnpj_transform WHERE version=4;')
+    [[ $removed =~ ^[0-9]+$ ]] || { echo "Auditoria de empresas ausente." >&2; exit 1; }
+    expected=$((expected - removed))
+  fi
   if [[ $rows == 0 || $rows != "$expected" ]]; then
-    echo "A contagem de sócios diverge do manifesto: $rows de $expected." >&2
+    echo "A contagem de $table diverge do manifesto: $rows de $expected." >&2
     exit 1
   fi
 else
@@ -173,7 +181,7 @@ fi
 printf '%s contém %s linhas (%s bytes)\n' "$filename" "$rows" "$(wc -c < "$database")"
 
 asset="$database"
-if [[ $table == simples || $table == socios ]]; then
+if [[ $table == simples || -n $zip_prefix ]]; then
   asset="$database.zst"
   step "Compactar $filename com Zstd nível 3" zstd -q -3 -T2 --check -o "$asset" -- "$database"
   step "Conferir a cópia compactada" bash -o pipefail -c 'zstd -qdc -- "$1" | cmp - "$2"' verify "$asset" "$database"
