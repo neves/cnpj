@@ -1,0 +1,35 @@
+name: Publicar Qualificações CNPJ
+
+on:
+  workflow_dispatch:
+    inputs:
+      mes:
+        description: Competência no formato YYYY-MM
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cnpj-release-${{ inputs.mes }}
+  cancel-in-progress: false
+
+jobs:
+  qualificacoes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Instalar dependências
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq sqlite3 unzip
+          bun install --frozen-lockfile
+      - name: Publicar SQLite de qualificações
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MES: ${{ inputs.mes }}
+        run: bash .github/publicar-qualificacoes.sh "$MES" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
