@@ -28,16 +28,18 @@ tag="cnpj-$month"
 title="CNPJ — $month"
 filename="$table.sqlite"
 step() {
-  local label=$1 started=$SECONDS status
+  local label=$1 status=0 TIMEFORMAT
   shift
   printf '>> %s\n' "$label" >&2
-  if "$@"; then
-    printf 'OK %s (%ss)\n' "$label" "$((SECONDS - started))" >&2
-  else
-    status=$?
-    printf 'ERRO %s (%ss, código %s)\n' "$label" "$((SECONDS - started))" "$status" >&2
-    return "$status"
-  fi
+  time {
+    if "$@"; then
+      TIMEFORMAT="OK ${label//%/%%} (%3Rs)"
+    else
+      status=$?
+      TIMEFORMAT="ERRO ${label//%/%%} (%3Rs, código $status)"
+    fi
+  }
+  return "$status"
 }
 
 check_release() {
@@ -97,16 +99,18 @@ if [[ -n $zip_prefix ]]; then
     --max-tries=4 --retry-wait=2 --summary-interval=0
   root=$(cd "$(dirname "$0")/.." && pwd)
   step "Importar os dez ZIPs de $table e construir o SQLite definitivo" \
-    env CNPJ_LOG=0 CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
+    env CNPJ_LOG=console CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
     bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
   database="$work/sqlite/$filename"
   integrity=$(step "Validar o SQLite de $table" sqlite3 -batch -bail -readonly "$database" 'PRAGMA quick_check;')
   [[ $integrity == ok ]] || { printf '%s\n' "$integrity" >&2; exit 1; }
   rows=$(step "Contar as linhas de $table" sqlite3 -batch -bail -readonly "$database" "SELECT count(*) FROM $table;")
-  expected=$(sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
+  expected=$(step "Conferir os dez ZIPs no manifesto de importação" \
+    sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
     "SELECT sum(rows) FROM _cnpj_import WHERE done=1 HAVING count(*)=10;")
   if [[ $table == empresas && -n $expected ]]; then
-    removed=$(sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
+    removed=$(step "Consultar duplicatas removidas de empresas" \
+      sqlite3 -batch -bail -readonly "$work/sqlite/_cnpj_import.sqlite" \
       'SELECT removed FROM _cnpj_transform WHERE version=4;')
     [[ $removed =~ ^[0-9]+$ ]] || { echo "Auditoria de empresas ausente." >&2; exit 1; }
     expected=$((expected - removed))
@@ -132,8 +136,12 @@ from contextlib import closing, contextmanager
 def step(label):
     print(f">> {label}", file=sys.stderr, flush=True)
     started = time.monotonic()
-    yield
-    print(f"OK {label} ({time.monotonic() - started:.3f}s)", file=sys.stderr, flush=True)
+    status = "ERRO"
+    try:
+        yield
+        status = "OK"
+    finally:
+        print(f"{status} {label} ({time.monotonic() - started:.3f}s)", file=sys.stderr, flush=True)
 
 def numeric(value):
     return int(value) if len(value) <= 18 and value.isascii() and value.isdecimal() else value

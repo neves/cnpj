@@ -84,10 +84,13 @@ SQL
 metric end
 native=${CNPJ_NATIVE_IMPORT:-auto}
 [[ $native == auto || $native == 1 || $native == 0 ]] || die "Invalid CNPJ_NATIVE_IMPORT"
+if [[ $native != 0 ]]; then metric import.compile; fi
 if [[ $native != 0 ]] && cc -O3 "$lib/cnpj-load.c" -o "$work/load" -lsqlite3 -lzip 2>"$work/build.log"; then
+  metric end
   bun "$lib/cnpj-load.ts" "$work/load" "$dir" "$db"
 else
   if [[ $native == 1 ]]; then cat "$work/build.log" >&2; die "Native importer unavailable"; fi
+  if [[ $native != 0 ]]; then metric error; fi
   echo "Using SQLite CLI importer"
   while IFS=$'\t' read -r archive table member size crc; do
     where="archive='$archive' AND id=0"
@@ -119,7 +122,11 @@ else
   done < "$work/jobs"
 fi
 echo "Converting identifiers and deduplicating companies and establishments"
+metric import.transform
 bun "$project/mise-tasks/base/transformar.ts" "$db"
+metric end
 echo "Indexing CNPJ lookup columns"
+metric import.indexes
 "${sql[@]}" < "$lib/cnpj-indexes.sql"
+metric end
 "${sql[@]}" "SELECT count(*) || ' archives, ' || sum(rows) || ' rows' FROM _cnpj_import WHERE done=1;"

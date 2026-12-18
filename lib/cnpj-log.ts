@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 type Fields = Record<string, string | number | boolean | undefined>;
 type Usage = ReturnType<typeof Bun.spawnSync>["resourceUsage"];
 let active = false;
+let consoleEnabled = false;
 const pending = new Set<Finish>();
 const log = getLogger("cnpj");
 
@@ -12,6 +13,11 @@ const log = getLogger("cnpj");
 // when the parent and its workers are writing to the same file.
 export function startTask(task: string, month?: string) {
   if (Bun.env.CNPJ_LOG === "0") return;
+  if (Bun.env.CNPJ_LOG === "console") {
+    consoleEnabled = true;
+    trackTask(task);
+    return;
+  }
   if (
     ["mes:status", "ajuda", "raizes:consultar"].includes(task) &&
     !Bun.env.CNPJ_LOG_FILE &&
@@ -63,14 +69,18 @@ export function startTask(task: string, month?: string) {
     ],
   });
   active = true;
-  const end = phase("task");
+  trackTask(task, () => closeSync(fd));
+}
+
+function trackTask(task: string, close?: () => void) {
+  const end = phase("task", {}, task);
   process.once("exit", (code) => {
     pending.delete(end);
     for (const finish of pending) finish({ exitCode: code }, true);
     // An absent root is a normal negative lookup, with CLI exit status 1.
     const absent = task === "raizes:consultar" && code === 1;
     end({ exitCode: code }, code !== 0 && !absent);
-    closeSync(fd);
+    close?.();
   });
 }
 
@@ -91,14 +101,21 @@ export function childUsage(usage?: Usage): Fields {
 
 type Finish = (details?: Fields, failed?: boolean) => void;
 const noop: Finish = () => {};
-export function phase(stage: string, fields: Fields = {}): Finish {
-  if (!active) return noop;
+export function phase(stage: string, fields: Fields = {}, label?: string): Finish {
+  if (!active && !consoleEnabled) return noop;
   const start = performance.now();
-  const base = process.resourceUsage();
+  const base = active ? process.resourceUsage() : undefined;
   event(stage, { ...fields, event: "start" });
   const finish: Finish = (details = {}, failed = false) => {
     pending.delete(finish);
     const elapsedMs = Math.round((performance.now() - start) * 1000) / 1000;
+    if (consoleEnabled) {
+      const subject = fields.archive ?? fields.file ?? fields.table;
+      const name = label ?? (subject ? `${stage} ${subject}` : stage);
+      const duration = (elapsedMs / 1000).toFixed(3);
+      console.error(failed ? `ERRO ${name} (${duration}s)` : `OK ${name} (${duration}s)`);
+    }
+    if (!base) return;
     const usage = process.resourceUsage();
     const rows = details.rows ?? fields.rows;
     const bytes = details.bytes ?? fields.bytes;

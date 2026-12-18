@@ -21,8 +21,8 @@ async function metrics(fd: number) {
     pending = lines.pop()!;
     for (const line of lines) {
       const [stage, id, size] = line.split(" ");
-      if (stage === "end") {
-        finish?.({ outputBytes: id ? Number(id) : undefined });
+      if (stage === "end" || stage === "error") {
+        finish?.({ outputBytes: id ? Number(id) : undefined }, stage === "error");
         finish = undefined;
       } else {
         finish = phase(stage, {

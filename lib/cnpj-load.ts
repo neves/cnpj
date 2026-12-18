@@ -40,8 +40,10 @@ async function worker(workerId: number) {
     const { sql, kinds } = nativeInsert(table);
     for (const { archive, size: bytes } of entries) {
       if (failed) return;
-      console.log(`Importing ${archive}`);
-      const end = phase("archive.import", { table, archive, workerId, bytes });
+      const message = `Importing ${archive}`;
+      if (Bun.env.CNPJ_LOG === "console") console.error(message);
+      else console.log(message);
+      const end = phase("archive.import", { table, archive, workerId, bytes }, message);
       const child = Bun.spawn(
         [
           binary,
