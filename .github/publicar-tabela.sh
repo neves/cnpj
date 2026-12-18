@@ -17,6 +17,7 @@ case "$table" in
   motivos) zip=Motivos.zip ;;
   naturezas) zip=Naturezas.zip ;;
   paises) zip=Paises.zip ;;
+  simples) zip=Simples.zip ;;
   *) echo "Tabela inválida: $table" >&2; exit 1 ;;
 esac
 
@@ -72,11 +73,24 @@ database="$work/$filename"
 rows=$(python3 - "$table" "$work/$zip" "$database" <<'PY'
 import csv
 import io
-import re
 import sqlite3
 import sys
 import zipfile
 from contextlib import closing
+
+def numeric(value):
+    return int(value) if len(value) <= 18 and value.isascii() and value.isdecimal() else value
+
+def simples_rows(reader):
+    flags = {"S": 1, "N": 0}
+    for row in reader:
+        root, simples, ing, leave, mei, mei_ing, mei_leave = (part.rstrip("\0") for part in row)
+        yield (numeric(root), flags.get(simples, simples), numeric(ing), numeric(leave),
+               flags.get(mei, mei), numeric(mei_ing), numeric(mei_leave))
+
+def domain_rows(reader):
+    for code, description in reader:
+        yield numeric(code.rstrip("\0")), description.rstrip("\0")
 
 table, archive, database = sys.argv[1:]
 with zipfile.ZipFile(archive) as zip_file:
@@ -85,23 +99,35 @@ with zipfile.ZipFile(archive) as zip_file:
         raise SystemExit(f"Esperado um CSV em {archive}")
     with (io.TextIOWrapper(zip_file.open(members[0]), encoding="latin-1", newline="") as source,
           closing(sqlite3.connect(database)) as db, db):
-        db.execute(f"CREATE TABLE {table} (codigo, descricao)")
-        count = 0
-        for code, description in csv.reader(source, delimiter=";", strict=True):
-            # Match the native importer's numeric domain codes and NUL padding.
-            code = code.rstrip("\0")
-            value = int(code) if re.fullmatch(r"[0-9]{1,18}", code) else code
-            db.execute(f"INSERT INTO {table} VALUES (?, ?)", (value, description.rstrip("\0")))
-            count += 1
+        reader = csv.reader(source, delimiter=";", strict=True)
+        if table == "simples":
+            columns = ("cnpj_basico, opcao_simples, data_opcao_simples, data_exclusao_simples, "
+                       "opcao_mei, data_opcao_mei, data_exclusao_mei")
+            db.execute("PRAGMA page_size=16384")
+            db.execute("PRAGMA temp_store=FILE")
+            db.execute(f"CREATE TEMP TABLE staging ({columns})")
+            db.executemany("INSERT INTO staging VALUES (?, ?, ?, ?, ?, ?, ?)", simples_rows(reader))
+            db.execute(f"CREATE TABLE simples ({columns}, PRIMARY KEY (cnpj_basico)) WITHOUT ROWID")
+            count = db.execute("INSERT INTO simples SELECT * FROM staging ORDER BY cnpj_basico").rowcount
+        else:
+            db.execute(f"CREATE TABLE {table} (codigo, descricao)")
+            count = db.executemany(f"INSERT INTO {table} VALUES (?, ?)", domain_rows(reader)).rowcount
         if not count or db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
             raise SystemExit(f"Banco inválido ou vazio: {table}")
 print(count)
 PY
 )
 
+asset="$database"
+if [[ $table == simples ]]; then
+  asset="$database.zst"
+  zstd -q -3 -T2 --check -o "$asset" -- "$database"
+  zstd -qdc -- "$asset" | cmp - "$database"
+fi
+
 check_release
 if [[ $release_exists == true ]]; then
-  gh release upload "$tag" -R "$repo" "$database"
+  gh release upload "$tag" -R "$repo" "$asset"
   if [[ $release_title == "$title — Qualificações" ]]; then
     gh release edit "$tag" -R "$repo" --title "$title"
   fi
@@ -109,5 +135,5 @@ else
   gh release create "$tag" -R "$repo" --target "$commit" --latest=false \
     --title "$title" \
     --notes "Tabela $table do CNPJ para $month ($rows linhas). [ZIP de origem]($zip_url)" \
-    "$database"
+    "$asset"
 fi

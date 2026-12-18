@@ -1,4 +1,5 @@
-name: Publicar tabela CNPJ
+name: Publicar SQLite mensal do CNPJ
+run-name: "${{ inputs.mes }}: ${{ inputs.tabela }}"
 
 on:
   workflow_dispatch:
@@ -19,6 +20,7 @@ on:
           - naturezas
           - paises
           - qualificacoes
+          - simples
 
 permissions:
   contents: write
