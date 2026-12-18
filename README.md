@@ -39,23 +39,35 @@ Quando a base tem um `cnpj.bitmap`, use `mise run raizes:consultar sqlite/2025-0
 - `mise run mes:publicar 2025-03` publica a base finalizada na tag `cnpj-2025-03` e verifica os anexos por SHA-256. Inclui o bitmap quando disponível e o diff quando concluído. Use `--preparar` para gerar os anexos localmente. Se a tag já tem um release publicado, a tarefa o reaproveita sem enviar novos anexos.
 - `mise run mes:compactar 2025-03` grava uma cópia Zstd em `sqlite/compressed/2025-03/` e **remove a pasta original** após verificar a cópia. Use o comando quando a base já tiver sido usada no diff do mês seguinte.
 
-### Publicar o mês inteiro pelo GitHub Actions
+## Executar pelo GitHub Actions
 
-Abra [Publicar todas as tabelas do CNPJ](https://github.com/neves/cnpj/actions/workflows/cnpj-publicar-mes.yml), clique em **Run workflow** e informe `mes` no formato `YYYY-MM`. As dez tabelas rodam em paralelo, cada uma com seu log. O release fica em rascunho até a conferência dos anexos. Se um job falhar, execute novamente para a mesma competência. O workflow reaproveita os anexos válidos do rascunho.
+Use uma conta com acesso de escrita ao repositório. [Documentação do GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
-### Publicar uma tabela pelo GitHub Actions
+### Pela interface do GitHub
 
-Para iniciar a execução manual, use uma conta com acesso de escrita ao repositório. [Documentação do GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+1. Na aba **Actions**, escolha [Publicar todas as tabelas do CNPJ](https://github.com/neves/cnpj/actions/workflows/cnpj-publicar-mes.yml) para o mês inteiro ou [Publicar SQLite mensal do CNPJ](https://github.com/neves/cnpj/actions/workflows/cnpj-publicar-tabela.yml) para uma tabela.
+2. Abra **Run workflow**, selecione a branch `main` e preencha **mes** no formato `YYYY-MM`. Na publicação avulsa, selecione também **tabela**.
+3. Clique em **Run workflow** para iniciar. Abra a execução e selecione o job da tabela para acompanhar os logs.
 
-1. Na aba **Actions**, abra o workflow [Publicar SQLite mensal do CNPJ](https://github.com/neves/cnpj/actions/workflows/cnpj-publicar-tabela.yml).
-2. Clique em **Run workflow** e selecione a branch.
-3. Preencha **mes** no formato `YYYY-MM` e escolha **tabela**. Por exemplo, use `2025-03` e `empresas`. Clique novamente em **Run workflow** para iniciar.
-4. Abra a execução e expanda **Publicar SQLite da tabela** para acompanhar o progresso e ver a duração de cada etapa da publicação, inclusive a importação de cada ZIP.
-5. Após o sucesso, abra **Releases** e procure a tag `cnpj-YYYY-MM`. Em **Assets**, baixe o arquivo da tabela. No exemplo, o anexo é `empresas.sqlite.zst` no release `cnpj-2025-03`.
+### Pelo terminal
 
-Repita o processo para cada tabela desejada. A execução de `empresas` também publica `cnpj.bitmap.zst` quando as raízes são numéricas. Para complementar um release que já tem o SQLite de empresas, execute `empresas` para a mesma competência.
+Com o GitHub CLI autenticado, execute um dos comandos na raiz do repositório. Troque `2025-08` pela competência desejada. [Manual do GitHub CLI](https://cli.github.com/manual/gh_workflow_run)
 
-Para `estabelecimentos`, baixe as duas partes e extraia o SQLite na ordem indicada pelos nomes.
+```bash
+# Todas as tabelas do mês
+gh workflow run cnpj-publicar-mes.yml --ref main -f mes=2025-08
+
+# Só a tabela empresas
+gh workflow run cnpj-publicar-tabela.yml --ref main -f mes=2025-08 -f tabela=empresas
+```
+
+Use `gh run watch --exit-status` e selecione a execução para acompanhá-la. [Manual de acompanhamento](https://cli.github.com/manual/gh_run_watch)
+
+### Retomar e baixar os arquivos
+
+O workflow mensal roda as dez tabelas em paralelo e publica depois de conferir os anexos. Se falhar, execute novamente o workflow mensal para a mesma competência. Ele reaproveita os anexos válidos do rascunho.
+
+Após a publicação, baixe os arquivos em **Assets** no release `cnpj-YYYY-MM`. A execução de `empresas` também publica `cnpj.bitmap.zst` quando as raízes são numéricas, inclusive para complementar um release publicado que já tem o SQLite de empresas. Para `estabelecimentos`, baixe as duas partes e extraia o SQLite na ordem indicada pelos nomes. [GitHub Releases](https://github.com/neves/cnpj/releases)
 
 ```bash
 cat estabelecimentos.sqlite.zst.part1of2 estabelecimentos.sqlite.zst.part2of2 |
