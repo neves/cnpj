@@ -58,7 +58,7 @@ PY
 zip_url="${mirror}/${release}Qualificacoes.zip"
 curl -fsSL --retry 3 "$zip_url" -o "$work/zips/Qualificacoes.zip"
 unzip -tqq "$work/zips/Qualificacoes.zip"
-CNPJ_LOG=0 CNPJ_NATIVE_IMPORT=0 CNPJ_NATIVE_HASH=0 \
+CNPJ_LOG=0 CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
   bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
 
 database="$work/sqlite/qualificacoes.sqlite"

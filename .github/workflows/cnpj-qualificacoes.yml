@@ -26,7 +26,7 @@ jobs:
       - name: Instalar dependências
         run: |
           sudo apt-get update
-          sudo apt-get install -y jq sqlite3 unzip
+          sudo apt-get install -y jq sqlite3 unzip libsqlite3-dev libzip-dev
           bun install --frozen-lockfile
       - name: Publicar SQLite de qualificações
         env:
