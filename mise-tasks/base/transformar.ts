@@ -165,7 +165,10 @@ if (args.length === 1 && args[0] === "--help") {
       `  ${file}: ${oldSize.toLocaleString()} -> ${newSize.toLocaleString()} bytes; ${saved.toLocaleString()} bytes (${percent.toFixed(2)}%)`,
     );
   }
-  const counts = await prepareHashes(directory);
+  const counts = await prepareHashes(
+    directory,
+    Bun.env.CNPJ_DEFER_ESTABLISHMENT_HASH === "1" ? "estabelecimentos" : undefined,
+  );
   const companies = counts.get("empresas") ?? 0;
   console.log(
     `Transform v8 complete | ${result.converted} tables converted | ${result.removed} duplicate companies removed | ${result.establishmentsRemoved} duplicate establishments removed | ${companies.toLocaleString()} companies retained`,

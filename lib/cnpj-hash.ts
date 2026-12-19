@@ -267,12 +267,13 @@ export function bitmapEvents(
 
 // Index final, deduplicated values in one bulk statement per table.
 // The same validation makes a resumed import skip complete indexes.
-export async function prepareHashes(directory: string) {
+export async function prepareHashes(directory: string, skipTable?: Table) {
   using ledger = new Database(snapshotFile(directory, manifest), {
     readonly: true,
   });
   const { counts } = inventory(ledger, "main");
   for (const table of Object.keys(layouts) as Table[]) {
+    if (table === skipTable) continue;
     const index = await hashIndex(
       snapshotFile(directory, table),
       table,

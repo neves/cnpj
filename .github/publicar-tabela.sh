@@ -201,7 +201,7 @@ if [[ -n $zip_prefix ]]; then
     df -h "$work"
   fi
   step "Importar $partition_count ZIPs de $table e construir o SQLite definitivo" \
-    env CNPJ_LOG=console CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 \
+    env CNPJ_LOG=console CNPJ_NATIVE_IMPORT=1 CNPJ_NATIVE_HASH=0 CNPJ_DEFER_ESTABLISHMENT_HASH=1 \
     bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
   rm -rf -- "$work/zips"
   database="$work/sqlite/$filename"
