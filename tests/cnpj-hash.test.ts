@@ -77,6 +77,30 @@ function changes(
     .values();
 }
 
+test("establishment diffs recognize equivalent CNAE and street type encodings", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hash-cnae-secundaria-"));
+  try {
+    const table = "estabelecimentos";
+    const cols = "(cnpj_basico,cnpj_ordem,cnpj_dv,cnae_fiscal_secundaria,tipo_logradouro) VALUES ";
+    const a = await snapshot(
+      dir, "a", table,
+      cols + "(1,1,0,'0111301','RUA'),(2,1,0,'0111301,0111302','AVENIDA'),(3,1,0,'','PRACA')",
+    );
+    const b = await snapshot(
+      dir, "b", table,
+      cols + "(1,1,0,111301,0),(2,1,0,'0111301',1),(3,1,0,'',8)",
+    );
+    const before = (await hashIndex(a, table, 3))!;
+    const after = (await hashIndex(b, table, 3))!;
+    expect(changes(table, [a, b], [before, after], [3, 3])).toEqual([
+      [2, 1, 0, 2],
+      [3, 1, 0, 2],
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("hash excludes keys, preserves boundaries and uses only validated company bitmaps", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hash-cnpj-"));
   try {

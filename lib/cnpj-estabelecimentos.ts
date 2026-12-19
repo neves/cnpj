@@ -1,6 +1,6 @@
 import { phase } from "./cnpj-log.ts";
 import type { Database } from "bun:sqlite";
-import { layouts } from "./cnpj-layout.ts";
+import { comparisonValue, layouts } from "./cnpj-layout.ts";
 
 const fields = layouts.estabelecimentos.split(" ");
 const keys = fields.slice(0, 3).join(", ");
@@ -66,7 +66,8 @@ function mergeStatusTies(db: Database) {
     cnpj_dv: EstablishmentValue;
   }, []>(`SELECT ${keys} FROM conflicting_estabelecimentos`).all();
   const reference = db.query(`
-    SELECT ${columns} FROM baseline_estabelecimentos.estabelecimentos WHERE ${keyFilter}
+    SELECT ${fields.map((field) => comparisonValue("estabelecimentos", field, field)).join(", ")}
+    FROM baseline_estabelecimentos.estabelecimentos WHERE ${keyFilter}
   `);
   const staged = db.query(`
     SELECT rowid, ${columns} FROM estabelecimentos.estabelecimentos
@@ -121,8 +122,12 @@ function discardArchivedCopies(db: Database, copies: ArchivedEstablishmentCopy[]
     FROM _cnpj_import WHERE archive LIKE 'Estabelecimentos%'
   `).all();
   const conflict = db.query(`SELECT 1 FROM conflicting_estabelecimentos WHERE ${keyFilter}`);
+  const projected = fields.map((field) => comparisonValue("estabelecimentos", field, field));
   const staged = db.query(`
-    SELECT rowid, ${columns} FROM estabelecimentos.estabelecimentos WHERE ${keyFilter}
+    SELECT rowid, ${projected.join(", ")} FROM estabelecimentos.estabelecimentos WHERE ${keyFilter}
+  `);
+  const normalize = db.query(`
+    SELECT ${fields.map((field, i) => comparisonValue("estabelecimentos", field, `?${i + 1}`)).join(", ")}
   `);
   const deleteAudit = db.query(`
     DELETE FROM _cnpj_estabelecimentos_removed WHERE source_rowid IN (?,?)
@@ -147,9 +152,9 @@ function discardArchivedCopies(db: Database, copies: ArchivedEstablishmentCopy[]
       archive.member !== copy.source.member ||
       copy.sourceRowid - (archive.last_rowid - archive.rows) !== copy.source.line ||
       JSON.stringify(rows.find((row) => row[0] === copy.sourceRowid)?.slice(1)) !==
-        JSON.stringify(copy.archivedValues) ||
+        JSON.stringify(normalize.values(...copy.archivedValues)[0]) ||
       JSON.stringify(rows.find((row) => row[0] === copy.keptRowid)?.slice(1)) !==
-        JSON.stringify(copy.keptValues)
+        JSON.stringify(normalize.values(...copy.keptValues)[0])
     )
       throw new Error(`Invalid archive-copy approval for estabelecimento at rowid ${copy.sourceRowid}`);
 
@@ -208,7 +213,11 @@ export function rebuildEstablishments(
     WHERE e.rowid <> d.kept_rowid;
   `);
   const equal = fields
-    .map((f) => `(a.${f} IS b.${f} AND typeof(a.${f}) = typeof(b.${f}))`)
+    .map((f) => {
+      const a = comparisonValue(table, f, `a.${f}`);
+      const b = comparisonValue(table, f, `b.${f}`);
+      return `((${a}) IS (${b}) AND typeof(${a}) = typeof(${b}))`;
+    })
     .join(" AND ");
   if (hasBaseline) {
     db.exec(`

@@ -80,8 +80,34 @@ const compact: Partial<Record<Table, string[]>> = {
   socios: ["identificador_socio", "faixa_etaria"],
 };
 
+// The position is the stored code. Append new values without reordering.
+export const logradouroTypes = [
+  "RUA", "AVENIDA", "ESTRADA", "PRACA", "RODOVIA", "TRAVESSA", "QUADRA",
+  "10A RUA", "PRAÇA", "ALAMEDA", "FAZENDA", "SITIO", "VILA", "SETOR",
+  "10A AVENIDA", "AREA", "CONJUNTO", "LOTEAMENTO", "RESIDENCIAL",
+] as const;
+
+const logradouroCases = logradouroTypes
+  .map((type, code) => `WHEN '${type.replaceAll("'", "''")}' THEN ${code}`)
+  .join(" ");
+
+// Canonicalize these fields when comparing old text snapshots with new imports.
+export function comparisonValue(table: Table, column: string, value: string) {
+  if (table === "estabelecimentos") {
+    if (column === "tipo_logradouro")
+      return `CASE ${value} COLLATE BINARY ${logradouroCases} ELSE ${value} END`;
+    if (column === "cnae_fiscal_secundaria") {
+      const digits = "[0-9]".repeat(7);
+      return `CASE WHEN typeof(${value})='text' AND ${value} GLOB '${digits}' AND instr(${value},char(0))=0 THEN CAST(${value} AS INTEGER) ELSE ${value} END`;
+    }
+  }
+  return value;
+}
+
 // Generate identical expressions for bound CSV fields, staged CSV and legacy snapshots.
 export function storageExpression(table: Table, column: string, value: string) {
+  if (table === "estabelecimentos" && (column === "cnae_fiscal_secundaria" || column === "tipo_logradouro"))
+    return comparisonValue(table, column, value);
   if (
     table === "simples" &&
     (column === "opcao_simples" || column === "opcao_mei")

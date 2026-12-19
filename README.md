@@ -32,6 +32,8 @@ A importação transforma os dados e grava cada tabela em seu próprio arquivo e
 
 Quando a base tem um `cnpj.bitmap`, use `mise run raizes:consultar sqlite/2025-03/cnpj.bitmap 12345678` para verificar a presença de uma raiz numérica.
 
+Em novas cargas de `estabelecimentos`, um CNAE secundário de sete dígitos é armazenado como inteiro. Use `printf('%07d', cnae_fiscal_secundaria)` nos valores inteiros para recuperar o código com zeros à esquerda. Listas continuam como texto. `tipo_logradouro` usa a posição no [dicionário `logradouroTypes`](lib/cnpj-layout.ts) como código inteiro, começando por `0` para `RUA` e `1` para `AVENIDA`. Os valores fora do dicionário preservam a grafia original.
+
 > **Dezembro de 2024.** A ausência da partição 3 de estabelecimentos é intencional. O `Estabelecimentos3.zip` disponível contém dados de outubro (`D41012`). Exclua esse arquivo da pasta usada para uma nova carga de dezembro.
 
 ## Publicar e arquivar
@@ -68,6 +70,8 @@ Use `gh run watch --exit-status` e selecione a execução para acompanhá-la. [M
 O workflow mensal roda as dez tabelas em paralelo e publica depois de conferir os anexos. Se falhar, execute novamente o workflow mensal para a mesma competência. Ele reaproveita os anexos válidos do rascunho.
 
 Após a publicação, baixe os arquivos em **Assets** no release `cnpj-YYYY-MM`. A execução de `empresas` também publica `cnpj.bitmap.zst` quando as raízes são numéricas, inclusive para complementar um release publicado que já tem o SQLite de empresas. Para `estabelecimentos`, baixe as duas partes e extraia o SQLite na ordem indicada pelos nomes. [GitHub Releases](https://github.com/neves/cnpj/releases)
+
+A action prepara `estabelecimentos` com `VACUUM INTO` e páginas de 32 KiB, depois compacta com Zstd nível 13.
 
 ```bash
 cat estabelecimentos.sqlite.zst.part1of2 estabelecimentos.sqlite.zst.part2of2 |

@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { bitmapEvents, hashIndex, keyFields, type HashIndex } from "./cnpj-hash.ts";
-import { layouts } from "./cnpj-layout.ts";
+import { comparisonValue, layouts } from "./cnpj-layout.ts";
 import { phase } from "./cnpj-log.ts";
 import { readonlyUri } from "./cnpj-snapshot.ts";
 
@@ -82,7 +82,11 @@ function joinChanges(
     : `anterior.${table} a FULL JOIN atual.${table} b USING (${keys})`;
   const changed = fields
     .slice(keys.length)
-    .map((f) => `a.${f} IS NOT b.${f}`)
+    .map((field) => {
+      const before = comparisonValue(table, field, `a.${field}`);
+      const after = comparisonValue(table, field, `b.${field}`);
+      return `${before} IS NOT ${after}`;
+    })
     .join(" OR ");
   return `INSERT INTO main.${table}
     SELECT ${fields.map((f) => `CASE side WHEN 0 THEN a.${f} ELSE b.${f} END`)},
@@ -103,6 +107,9 @@ function multisetChanges(
       ? `temp.changed CROSS JOIN ${side}.${table} USING (${keys.join(", ")})`
       : `${side}.${table} NOT INDEXED`;
   const columns = fields.join(", ");
+  const projected = fields
+    .map((field) => `${comparisonValue(table, field, field)} AS ${field}`)
+    .join(", ");
   // Only pair unambiguous residuals. Partners have no stable individual key.
   const pair =
     table === "socios"
@@ -110,9 +117,9 @@ function multisetChanges(
       : `sum(abs(n)) OVER grupo = 2 AND sum(n) OVER grupo = 0`;
   return `
     WITH RECURSIVE dados AS (
-      SELECT ${columns}, -1 AS sinal FROM ${source("anterior")}
+      SELECT ${projected}, -1 AS sinal FROM ${source("anterior")}
       UNION ALL
-      SELECT ${columns}, 1 FROM ${source("atual")}
+      SELECT ${projected}, 1 FROM ${source("atual")}
     ), saldos AS (
       SELECT ${columns}, sum(sinal) AS n
       FROM dados GROUP BY ${columns} HAVING sum(sinal) <> 0

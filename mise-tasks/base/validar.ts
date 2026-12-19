@@ -17,7 +17,7 @@ import {
   openSnapshot,
   snapshotFile,
 } from "../../lib/cnpj-snapshot.ts";
-import { layouts, storageValues } from "../../lib/cnpj-layout.ts";
+import { layouts, logradouroTypes, storageValues } from "../../lib/cnpj-layout.ts";
 import { resolve } from "node:path";
 import { csvBatches, discover } from "../../lib/cnpj-archive.ts";
 startTask("base:validar");
@@ -130,6 +130,14 @@ async function compareRows(
   mergedSources: ReadonlyMap<number, EstablishmentRow>,
 ) {
   const columns = layouts[j.table].split(" ");
+  const secondaryCnae = columns.indexOf("cnae_fiscal_secundaria");
+  const streetType = columns.indexOf("tipo_logradouro");
+  const matches = (expected: unknown, actual: unknown, column: number) => {
+    if (expected === actual) return true;
+    if (typeof expected !== "number" || typeof actual !== "string") return false;
+    if (column === secondaryCnae) return actual === String(expected).padStart(7, "0");
+    return column === streetType && actual === logradouroTypes[expected];
+  };
   const normalize = db.query(`SELECT ${storageValues(j.table, true)}`);
   const keyWidth =
     j.table === "estabelecimentos"
@@ -183,7 +191,7 @@ async function compareRows(
         const expected = normalize.values(...row)[0];
         const mergedSource = mergedSources.get(sourceRowid);
         if (mergedSource) {
-          if (expected.some((value, i) => value !== mergedSource[i]))
+          if (expected.some((value, i) => !matches(value, mergedSource[i], i)))
             throw new Error(`Invalid merged estabelecimento source: ${where}`);
           continue;
         }
@@ -200,7 +208,7 @@ async function compareRows(
           throw new Error(`Missing SQLite row: ${where}`);
         const offset = keyWidth ? 0 : 1;
         const field = expected.findIndex(
-          (value, c) => value !== actual[c + offset],
+          (value, c) => !matches(value, actual[c + offset], c),
         );
         const approved = approvedConflicts.get(sourceRowid);
         if (approved) {

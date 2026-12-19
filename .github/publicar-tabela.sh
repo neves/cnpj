@@ -205,6 +205,20 @@ if [[ -n $zip_prefix ]]; then
     bash "$root/mise-tasks/base/importar" "$work/zips" "$work/sqlite"
   rm -rf -- "$work/zips"
   database="$work/sqlite/$filename"
+  if [[ $table == estabelecimentos ]]; then
+    original_database=$database
+    database="$work/sqlite/estabelecimentos-vacuum.sqlite"
+    (
+      cd "$work/sqlite"
+      step "Reconstruir $filename com VACUUM INTO e páginas de 32 KiB" \
+        sqlite3 -batch -bail -readonly "$original_database" \
+        'PRAGMA page_size=32768;' "VACUUM INTO 'estabelecimentos-vacuum.sqlite';"
+    )
+    page_size=$(sqlite3 -batch -bail -readonly "$database" 'PRAGMA page_size;')
+    [[ $page_size == 32768 ]] || { echo "Tamanho de página inesperado: $page_size." >&2; exit 1; }
+    printf 'SQLite antes do VACUUM INTO: %s bytes. Depois: %s bytes.\n' \
+      "$(stat -c %s "$original_database")" "$(stat -c %s "$database")"
+  fi
   integrity=$(step "Validar o SQLite de $table" sqlite3 -batch -bail -readonly "$database" 'PRAGMA quick_check;')
   [[ $integrity == ok ]] || { printf '%s\n' "$integrity" >&2; exit 1; }
   rows=$(step "Contar as linhas de $table" sqlite3 -batch -bail -readonly "$database" "SELECT count(*) FROM $table;")
@@ -226,6 +240,10 @@ if [[ -n $zip_prefix ]]; then
   if [[ $rows == 0 || $rows != "$expected" ]]; then
     echo "A contagem de $table diverge do manifesto: $rows de $expected." >&2
     exit 1
+  fi
+  if [[ $table == estabelecimentos ]]; then
+    mv -- "$database" "$original_database"
+    database=$original_database
   fi
 else
   zip_url="${release_url}${zip}"
@@ -300,17 +318,10 @@ printf '%s contém %s linhas (%s bytes)\n' "$filename" "$rows" "$(wc -c < "$data
 asset="$database"
 if [[ $table == estabelecimentos ]]; then
   asset="$database.zst"
-  database_bytes=$(stat -c %s "$database")
-  level=9
-  if (( database_bytes > 12000000000 )); then
-    level=14
-  elif (( database_bytes > 11500000000 )); then
-    level=13
-  elif (( database_bytes > 11000000000 )); then
-    level=10
-  fi
-  step "Compactar $filename com Zstd nível $level" zstd -q "-$level" -T2 --check -o "$asset" -- "$database"
-  half_bytes=$(( ($(stat -c %s "$asset") + 1) / 2 ))
+  step "Compactar $filename com Zstd nível 13" zstd -q -13 -T2 --check -o "$asset" -- "$database"
+  packed_bytes=$(stat -c %s "$asset")
+  printf '%s contém %s bytes\n' "${asset##*/}" "$packed_bytes"
+  half_bytes=$(( (packed_bytes + 1) / 2 ))
   if (( half_bytes > max_asset_bytes )); then
     echo "O SQLite compactado excede o limite para dois anexos." >&2
     exit 1

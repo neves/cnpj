@@ -3,7 +3,7 @@ import { constants, Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { hashBackend } from "./cnpj-native.ts";
-import { layouts } from "./cnpj-layout.ts";
+import { comparisonValue, layouts, logradouroTypes } from "./cnpj-layout.ts";
 import { inventory } from "./cnpj-inventory.ts";
 import { readonlyUri, snapshotFile, manifest } from "./cnpj-snapshot.ts";
 
@@ -38,6 +38,7 @@ async function identity(source: string, table: Table) {
     String(s.ino),
     String(s.size),
     String(s.mtimeNs),
+    ...(table === "estabelecimentos" ? ["cnae-secundaria-v1", logradouroTypes] : []),
   ]);
 }
 
@@ -107,7 +108,8 @@ async function build(
     "PRAGMA main.cache_size=-131072; PRAGMA main.page_size=8192; PRAGMA src.mmap_size=2147418112",
   );
   const keys = keyFields(table);
-  const payload = layouts[table].split(" ").slice(keys.length).join(", ");
+  const payload = layouts[table].split(" ").slice(keys.length)
+    .map((field) => comparisonValue(table, field, field)).join(", ");
   const partners = table === "socios";
   const backend = await hashBackend();
   const hash = await backend.install(db);
