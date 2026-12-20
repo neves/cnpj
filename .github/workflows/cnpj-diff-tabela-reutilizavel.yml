@@ -13,12 +13,21 @@ on:
 jobs:
   diff:
     runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MES: ${{ inputs.mes }}
+      TABELA: ${{ inputs.tabela }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Verificar se o diff já foi publicado
+        id: diff-existente
+        run: bash .github/gerar-diff-tabela.sh "$MES" "$TABELA" --check-existing
       - uses: oven-sh/setup-bun@v2
+        if: steps.diff-existente.outputs.exists == 'false'
       - name: Instalar dependências
+        if: steps.diff-existente.outputs.exists == 'false'
         shell: bash
         run: |
           missing=()
@@ -36,9 +45,7 @@ jobs:
           fi
           bun install --frozen-lockfile
       - name: Comparar tabela e publicar diff
+        if: steps.diff-existente.outputs.exists == 'false'
         env:
-          GH_TOKEN: ${{ github.token }}
-          MES: ${{ inputs.mes }}
-          TABELA: ${{ inputs.tabela }}
           CNPJ_FREE_RUNNER_SPACE: "1"
         run: bash .github/gerar-diff-tabela.sh "$MES" "$TABELA"

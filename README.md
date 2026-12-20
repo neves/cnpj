@@ -111,7 +111,7 @@ gh workflow run cnpj-diff-tabela.yml --ref main -f mes=2025-07 -f tabela=empresa
 
 Baixe o SQLite em **Assets** no release da competência atual. No exemplo, o arquivo `diff-empresas-2025-06--2025-07.sqlite` fica em `cnpj-2025-07`. O arquivo contém as competências, a tabela com as mudanças e a visão `resumo` com as contagens por operação. A comparação de `estabelecimentos` envolvendo dezembro de 2024 é interrompida por diferença de cobertura da fonte.
 
-O diff é anexado como SQLite e deve ter menos de 2 GiB. Se o release já contiver um diff com o mesmo nome, a action confere o SHA-256 e reaproveita o anexo quando o conteúdo coincide. [Limites dos GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas)
+O diff é anexado como SQLite e deve ter menos de 2 GiB. Se o release já tiver o diff da tabela, o job pula a instalação de dependências e a comparação. [Limites dos GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas)
 
 ## Referências
 

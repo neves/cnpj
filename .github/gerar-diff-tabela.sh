@@ -16,6 +16,25 @@ case "$table" in
 esac
 
 previous=$(date -u -d "$month-01 -1 month" +%Y-%m)
+name="diff-$table-$previous--$month.sqlite"
+tag="cnpj-$month"
+
+if [[ ${3:-} == --check-existing ]]; then
+  release=$(step "Consultar release de destino $tag" gh release view "$tag" -R "$repo" --json isDraft,assets)
+  if ! jq -e '.isDraft == false' <<< "$release" > /dev/null; then
+    echo "O release $tag ainda está em rascunho." >&2
+    exit 1
+  fi
+  exists=$(jq -r --arg name "$name" '
+    any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)
+  ' <<< "$release")
+  if [[ $exists == true ]]; then
+    echo "O diff $name já está no release $tag."
+  fi
+  printf 'exists=%s\n' "$exists" >> "${GITHUB_OUTPUT:?Arquivo de saídas obrigatório}"
+  exit 0
+fi
+
 if [[ $table == estabelecimentos && ( $month == 2024-12 || $previous == 2024-12 ) ]]; then
   echo "A partição 3 de estabelecimentos está ausente em 2024-12. As competências têm coberturas diferentes." >&2
   exit 1
@@ -70,7 +89,6 @@ if [[ $table == estabelecimentos && ${CNPJ_FREE_RUNNER_SPACE:-0} == 1 ]]; then
 fi
 fetch_snapshot "$previous"
 fetch_snapshot "$month"
-name="diff-$table-$previous--$month.sqlite"
 output="$work/$name"
 step "Gerar diff de $table" env CNPJ_LOG=console bun "$(dirname "$0")/comparar-tabela.ts" \
   "$month" "$table" "$work/$previous/$filename" "$work/$month/$filename" "$output"
@@ -82,7 +100,6 @@ if (( size >= 2 * 1024 * 1024 * 1024 )); then
 fi
 hash=$(sha256sum -- "$output")
 digest="sha256:${hash%% *}"
-tag="cnpj-$month"
 release=$(step "Consultar release de destino $tag" gh release view "$tag" -R "$repo" --json isDraft,assets,url)
 if ! jq -e '.isDraft == false' <<< "$release" > /dev/null; then
   echo "O release $tag ainda está em rascunho." >&2
