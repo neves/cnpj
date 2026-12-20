@@ -1,0 +1,44 @@
+name: Comparar e publicar diff de uma tabela
+
+on:
+  workflow_call:
+    inputs:
+      mes:
+        required: true
+        type: string
+      tabela:
+        required: true
+        type: string
+
+jobs:
+  diff:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Instalar dependências
+        shell: bash
+        run: |
+          missing=()
+          for package in libsqlite3-dev libxxhash-dev; do
+            if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null) != 'install ok installed' ]]; then
+              missing+=("$package")
+            fi
+          done
+          if ! command -v zstd >/dev/null; then
+            missing+=(zstd)
+          fi
+          if (( ${#missing[@]} > 0 )) && ! sudo apt-get install -y "${missing[@]}"; then
+            sudo apt-get update
+            sudo apt-get install -y "${missing[@]}"
+          fi
+          bun install --frozen-lockfile
+      - name: Comparar tabela e publicar diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MES: ${{ inputs.mes }}
+          TABELA: ${{ inputs.tabela }}
+          CNPJ_FREE_RUNNER_SPACE: "1"
+        run: bash .github/gerar-diff-tabela.sh "$MES" "$TABELA"

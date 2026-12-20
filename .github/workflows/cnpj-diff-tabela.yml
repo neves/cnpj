@@ -33,21 +33,7 @@ concurrency:
 
 jobs:
   diff:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-      - name: Instalar dependências
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libsqlite3-dev libxxhash-dev zstd
-          bun install --frozen-lockfile
-      - name: Comparar tabela e publicar diff
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MES: ${{ inputs.mes }}
-          TABELA: ${{ inputs.tabela }}
-          CNPJ_FREE_RUNNER_SPACE: "1"
-        run: bash .github/gerar-diff-tabela.sh "$MES" "$TABELA"
+    uses: ./.github/workflows/cnpj-diff-tabela-reutilizavel.yml
+    with:
+      mes: ${{ inputs.mes }}
+      tabela: ${{ inputs.tabela }}

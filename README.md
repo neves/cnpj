@@ -2,6 +2,19 @@
 
 Importe os dados abertos do CNPJ da Receita Federal para SQLite e compare duas competências consecutivas. As bases prontas ficam nos [GitHub Releases](https://github.com/neves/cnpj/releases).
 
+## Explorar os SQLite das releases
+
+```bash
+bun install --frozen-lockfile
+bun run explorer
+```
+
+O servidor de desenvolvimento abre em [127.0.0.1:3000](http://127.0.0.1:3000/). Atualize a página para carregar mudanças. Use `PORT` para escolher outra porta.
+
+Para publicar, execute `bun run explorer:build` e envie apenas `explorer/dist/index.html`. O navegador consulta as releases públicas do GitHub e lê o SQLite em memória. Se o download automático do anexo for bloqueado por CORS, use **Baixar do GitHub** e depois **Abrir arquivo local** na própria página.
+
+O limite de 50 MB vale também após a descompressão. Para abrir `.sqlite.zst` diretamente, use um navegador com suporte à descompressão Zstandard. Você também pode extrair o `.sqlite` e abri-lo na página.
+
 ## Começar
 
 Execute os comandos na raiz do projeto, em um ambiente Linux com Mise, Bash, Bun, `aria2c`, `flock`, `unzip`, `iconv` e `sqlite3` com suporte a `.import --colsep`. Para publicar ou compactar, instale `zstd`. A publicação pelo terminal também exige `gh` autenticado.
@@ -77,6 +90,16 @@ A action prepara `estabelecimentos` com `VACUUM INTO` e páginas de 32 KiB, depo
 cat estabelecimentos.sqlite.zst.part1of2 estabelecimentos.sqlite.zst.part2of2 |
   zstd -d -o estabelecimentos.sqlite
 ```
+
+### Gerar o diff de todas as tabelas
+
+Em **Actions**, abra [Gerar diff mensal de todas as tabelas](https://github.com/neves/cnpj/actions/workflows/cnpj-diff-mes.yml) e informe a competência atual.
+
+```bash
+gh workflow run cnpj-diff-mes.yml --ref main -f mes=2025-05
+```
+
+As dez tabelas são comparadas em jobs paralelos com a competência anterior. Cada job publica seu próprio SQLite no release da competência atual. Se um job falhar, os demais continuam.
 
 ### Gerar o diff de uma tabela
 

@@ -1,0 +1,39 @@
+name: Gerar diff mensal de todas as tabelas
+run-name: "${{ inputs.mes }} — diff de todas as tabelas"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mes:
+        description: Competência atual no formato YYYY-MM
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cnpj-release-${{ inputs.mes }}
+  cancel-in-progress: false
+
+jobs:
+  diff:
+    name: ${{ matrix.tabela }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tabela:
+          - cnaes
+          - empresas
+          - estabelecimentos
+          - motivos
+          - municipios
+          - naturezas
+          - paises
+          - qualificacoes
+          - simples
+          - socios
+    uses: ./.github/workflows/cnpj-diff-tabela-reutilizavel.yml
+    with:
+      mes: ${{ inputs.mes }}
+      tabela: ${{ matrix.tabela }}

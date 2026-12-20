@@ -7,3 +7,5 @@ tmp/
 /sqlite/
 /diffs/
 /exports/
+
+/explorer/dist/

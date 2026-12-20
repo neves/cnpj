@@ -1,8 +1,18 @@
 {
   "dependencies": {
-    "@logtape/logtape": "^2.4.3"
+    "@logtape/logtape": "^2.4.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5"
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/sql.js": "^1.16.1"
+  },
+  "scripts": {
+    "explorer": "bun explorer/build.ts --serve",
+    "explorer:build": "bun explorer/build.ts"
   }
 }
