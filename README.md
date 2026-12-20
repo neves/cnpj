@@ -49,6 +49,69 @@ Em novas cargas de `estabelecimentos`, um CNAE secundário de sete dígitos é a
 
 > **Dezembro de 2024.** A ausência da partição 3 de estabelecimentos é intencional. O `Estabelecimentos3.zip` disponível contém dados de outubro (`D41012`). Exclua esse arquivo da pasta usada para uma nova carga de dezembro.
 
+## Histórico de países, municípios, CNAEs, motivos, naturezas jurídicas e qualificações
+
+Execute `mise run historico` com `gh` autenticado, `sha256sum` e `zstd` para gerar `diffs/historico.sqlite`. A tarefa percorre os releases mensais consecutivos e reutiliza os downloads de `tmp/historico/` após conferir o SHA-256. Reserve espaço para os diffs compactados e para descompactar um SQLite por vez. O arquivo final só é substituído ao concluir a série.
+
+Para cada tabela, a tarefa usa o diff específico ou o diff geral do mês. Quando não há diff publicado, como em dezembro de 2024, compara as duas bases mensais da tabela. Em `competencias`, cada par de `atual` e `tabela` registra a origem de uma comparação, inclusive nos meses sem mudanças.
+
+Cada tabela `<tabela>_historico` preserva os eventos do diff e identifica a competência atual em `mes`. A visão correspondente reúne as versões anterior e nova em uma linha por mudança.
+
+| Dados | Eventos | Mudanças |
+| --- | --- | --- |
+| Países | `paises_historico` | `paises_modificacoes` |
+| Municípios | `municipios_historico` | `municipios_modificacoes` |
+| CNAEs | `cnaes_historico` | `cnaes_modificacoes` |
+| Motivos | `motivos_historico` | `motivos_modificacoes` |
+| Naturezas jurídicas | `naturezas_historico` | `naturezas_modificacoes` |
+| Qualificações | `qualificacoes_historico` | `qualificacoes_modificacoes` |
+
+Para consultar outra tabela, troque o nome da visão na cláusula `FROM`.
+
+```sql
+SELECT mes, codigo, operacao, descricao_anterior, descricao_atual
+FROM naturezas_modificacoes
+ORDER BY mes, codigo, mudanca_id;
+```
+
+## Históricos de empresas, Simples, sócios e estabelecimentos
+
+Execute `mise run historico-grandes` para gerar um SQLite por tabela, na ordem abaixo. Para gerar só uma, use o nome da tabela, por exemplo `mise run historico-grandes socios`.
+
+| Arquivo | Eventos | Uma linha por mudança |
+| --- | --- | --- |
+| `diffs/empresas_historico.sqlite` | `empresas_historico` | `empresas_modificacoes` |
+| `diffs/simples_historico.sqlite` | `simples_historico` | `simples_modificacoes` |
+| `diffs/socios_historico.sqlite` | `socios_historico` | `socios_modificacoes` |
+| `diffs/estabelecimentos_historico.sqlite` | `estabelecimentos_historico` | `estabelecimentos_modificacoes` |
+
+A tarefa usa os mesmos downloads verificados de `tmp/historico/`. Os diffs gerais são descompactados uma vez por execução em um diretório temporário de `$XDG_CACHE_HOME/cnpj/` (por padrão, `~/.cache/cnpj/`). A tarefa remove esse diretório ao terminar. Os bancos em construção ficam em `diffs/` até a verificação. Cada SQLite substitui a versão anterior só depois de concluir e verificar a tabela. Uma falha interrompe a sequência e mantém os históricos já concluídos.
+
+Sem anexo publicado, a tarefa procura a tabela concluída em `sqlite/YYYY-MM/diff.sqlite`. Se necessário, compara os arquivos locais `sqlite/YYYY-MM/<tabela>.sqlite` dos dois meses. Em dezembro de 2024, o diff local contém empresas, Simples e estabelecimentos. Para sócios, mantenha as bases de novembro e dezembro de 2024 disponíveis. A tarefa reutiliza a comparação local em `tmp/historico/` enquanto os tamanhos e datas de modificação das bases e do diff forem os mesmos.
+
+**Cobertura parcial de estabelecimentos.** A ausência da partição 3 em dezembro de 2024 pode gerar exclusões aparentes nesse mês e inclusões aparentes em janeiro de 2025. Os eventos originais ficam preservados. A coluna `cobertura` sinaliza os dois meses em `competencias` e `estabelecimentos_modificacoes`. Sem o diff dessas competências, a tarefa interrompe a geração de estabelecimentos.
+
+Cada histórico mantém os campos originais, `mes`, `mudanca_id` e `evento`. A visão de mudanças identifica a operação e mostra os demais campos com os sufixos `_anterior` e `_atual`. A chave de estabelecimentos inclui raiz, ordem e dígitos verificadores. Para sócios, o diff mantém as inclusões e exclusões, inclusive de registros repetidos da mesma raiz.
+
+Para consultar os totais sem percorrer os eventos, consulte `competencias` em qualquer um dos quatro arquivos. O exemplo exclui comparações com cobertura parcial.
+
+```sql
+SELECT atual AS mes, inclusoes, exclusoes, alteracoes
+FROM competencias
+WHERE cobertura = 'completa'
+ORDER BY atual;
+```
+
+Para ver mudanças de razão social em um mês, abra `empresas_historico.sqlite` e execute a consulta abaixo.
+
+```sql
+SELECT mes, cnpj_basico, razao_social_anterior, razao_social_atual
+FROM empresas_modificacoes
+WHERE mes = '2025-05' AND operacao = 'alteracao'
+  AND razao_social_anterior IS NOT razao_social_atual
+ORDER BY cnpj_basico;
+```
+
 ## Publicar e arquivar
 
 - `mise run mes:publicar 2025-03` publica a base finalizada na tag `cnpj-2025-03` e verifica os anexos por SHA-256. Inclui o bitmap quando disponível e o diff quando concluído. Use `--preparar` para gerar os anexos localmente. Se a tag já tem um release publicado, a tarefa o reaproveita sem enviar novos anexos.

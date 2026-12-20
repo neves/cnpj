@@ -24,6 +24,8 @@ Carga manual com ZIPs locais
   mise run mes:comparar 2025-03     Requer também a base de 2025-02
 
 Operações independentes
+  mise run historico                       Consolida os diffs mensais de países, municípios, CNAEs, motivos, naturezas jurídicas e qualificações
+  mise run historico-grandes               Gera um histórico por tabela grande, em sequência
   mise run base:integridade 2025-03         Verifica SQLite sem ZIPs
   mise run base:transformar sqlite/2025-03  Atualiza uma base antiga
   mise run raizes:exportar-txt 2025-03      Lê empresas.sqlite
