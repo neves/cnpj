@@ -9,6 +9,12 @@ function inlineScript(source: string) {
 }
 
 async function buildHtml() {
+  const builtAt = new Date();
+  const buildTime = builtAt.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
   const { outputs } = await Bun.build({
     entrypoints: [`${directory}/app.tsx`],
     target: "browser",
@@ -16,6 +22,7 @@ async function buildHtml() {
     minify: true,
     define: {
       "process.env.NODE_ENV": '"production"',
+      EXPLORER_BUILD: JSON.stringify({ iso: builtAt.toISOString(), label: buildTime }),
       EXPLORER_CATALOG: JSON.stringify(catalog),
     },
   });

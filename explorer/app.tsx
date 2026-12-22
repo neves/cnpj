@@ -310,6 +310,7 @@ function TableRows({
   );
 }
 
+declare const EXPLORER_BUILD: { iso: string; label: string };
 declare const EXPLORER_CATALOG: Release[];
 const releases = EXPLORER_CATALOG;
 
@@ -326,6 +327,13 @@ function App() {
           <div>
             <h1>Explorador CNPJ</h1>
             <p>Arquivos SQLite das releases públicas · até 50 MB</p>
+            <p>
+              <small>
+                Página gerada em{" "}
+                <time dateTime={EXPLORER_BUILD.iso}>{EXPLORER_BUILD.label}</time>
+                {" "}(horário de Brasília)
+              </small>
+            </p>
           </div>
           <a
             href="https://github.com/neves/cnpj/releases"
