@@ -1,0 +1,40 @@
+name: Gerar diff cumulativo do CNPJ
+
+on:
+  workflow_call:
+    inputs:
+      mes:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      mes:
+        description: Última competência do histórico (YYYY-MM)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cnpj-historico
+  cancel-in-progress: false
+
+jobs:
+  historico:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Liberar espaço para o histórico de estabelecimentos
+        run: |
+          source .github/cnpj-release-common.sh
+          free_runner_space
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Atualizar e publicar os cinco bancos de histórico
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MES: ${{ inputs.mes }}
+        run: bun .github/cumulativo.ts "$MES"

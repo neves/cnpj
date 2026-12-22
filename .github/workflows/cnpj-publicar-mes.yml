@@ -2,6 +2,11 @@ name: Publicar todas as tabelas do CNPJ
 run-name: "${{ inputs.mes }} — todas as tabelas"
 
 on:
+  workflow_call:
+    inputs:
+      mes:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       mes:

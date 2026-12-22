@@ -1,0 +1,70 @@
+name: Verificar publicação mensal do CNPJ
+
+on:
+  schedule:
+    - cron: '17 12 15-31 * *' # 09h17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnpj-rotina
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    runs-on: ubuntu-24.04
+    outputs:
+      mes: ${{ steps.busca.outputs.mes }}
+      publicar: ${{ steps.busca.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - id: busca
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun .github/rotina.ts
+
+  publicar:
+    needs: verificar
+    if: needs.verificar.outputs.publicar == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/cnpj-publicar-mes.yml
+    with:
+      mes: ${{ needs.verificar.outputs.mes }}
+
+  diff:
+    needs: [verificar, publicar]
+    if: >-
+      !cancelled() && needs.verificar.result == 'success' && needs.verificar.outputs.mes != '' &&
+      (needs.publicar.result == 'success' ||
+       (needs.publicar.result == 'skipped' && needs.verificar.outputs.publicar == 'false'))
+    permissions:
+      contents: write
+    uses: ./.github/workflows/cnpj-diff-mes.yml
+    with:
+      mes: ${{ needs.verificar.outputs.mes }}
+
+  cumulativo:
+    needs: [verificar, diff]
+    if: "!cancelled() && needs.diff.result == 'success'"
+    permissions:
+      contents: write
+    uses: ./.github/workflows/cnpj-diff-cumulativo.yml
+    with:
+      mes: ${{ needs.verificar.outputs.mes }}
+
+  explorador:
+    needs: cumulativo
+    if: "!cancelled() && needs.cumulativo.result == 'success'"
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run explorer-pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

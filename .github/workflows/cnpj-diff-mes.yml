@@ -2,6 +2,11 @@ name: Gerar diff mensal de todas as tabelas
 run-name: "${{ inputs.mes }} — diff de todas as tabelas"
 
 on:
+  workflow_call:
+    inputs:
+      mes:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       mes:
