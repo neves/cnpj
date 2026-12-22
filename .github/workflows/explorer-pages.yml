@@ -1,0 +1,46 @@
+name: Publicar explorador no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'explorer/**'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/explorer-pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: explorer-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run explorer:build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: explorer/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
