@@ -8,26 +8,52 @@ on:
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/explorer-pages.yml'
+  release:
+    types: [published, edited, unpublished, deleted]
+  # Publicações feitas com GITHUB_TOKEN não disparam o evento release.
+  workflow_run:
+    workflows:
+      - Publicar todas as tabelas do CNPJ
+      - Publicar SQLite mensal do CNPJ
+      - Gerar diff mensal de todas as tabelas
+      - Gerar diff mensal por tabela
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: explorer-pages
+  group: explorer-pages-${{ github.event_name == 'release' && 'dispatch' || 'deploy' }}
   cancel-in-progress: false
 
 jobs:
+  # O ambiente do Pages permite deploy pela main, não pelas tags das releases.
+  refresh:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run explorer-pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: main
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run explorer:build
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: explorer/dist

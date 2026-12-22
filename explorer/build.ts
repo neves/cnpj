@@ -1,3 +1,8 @@
+import { loadCatalog } from "./catalog";
+
+const catalog = await loadCatalog(Bun.env.GH_TOKEN);
+console.log(`Catálogo gerado com ${catalog.length} releases.`);
+
 const directory = import.meta.dir;
 function inlineScript(source: string) {
   return `<script>\n${source.replace(/<\/script/gi, "<\\/script")}\n</script>`;
@@ -9,7 +14,10 @@ async function buildHtml() {
     target: "browser",
     format: "iife",
     minify: true,
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      EXPLORER_CATALOG: JSON.stringify(catalog),
+    },
   });
 
   const [html, css, sqlite, app] = await Promise.all([

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { loadCatalog, openDatabase, searchText, tableReader } from "./data";
+import { openDatabase, searchText, tableReader } from "./data";
 import type { Asset, Release } from "./data";
 
 const months = new Intl.DateTimeFormat("pt-BR", {
@@ -310,26 +310,12 @@ function TableRows({
   );
 }
 
+declare const EXPLORER_CATALOG: Release[];
+const releases = EXPLORER_CATALOG;
+
 function App() {
-  const [response, setResponse] = useState<{
-    data?: Release[];
-    error?: string;
-  }>();
-  useEffect(() => {
-    const controller = new AbortController();
-    loadCatalog(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setResponse({ data });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted)
-          setResponse({ error: errorMessage(error) });
-      });
-    return () => controller.abort();
-  }, []);
   const [releaseTag, setReleaseTag] = useState("");
   const [assetId, setAssetId] = useState<number>();
-  const releases = response?.data ?? [];
   const release = releases.find(({ tag }) => tag === releaseTag);
   const asset = release?.assets.find(({ id }) => id === assetId);
 
@@ -353,15 +339,7 @@ function App() {
       <main>
         <aside className="panel releases" aria-labelledby="releases-heading">
           <h2 id="releases-heading">Releases</h2>
-          {response?.error ? (
-            <p className="notice error" role="alert">
-              {response.error}
-            </p>
-          ) : !response ? (
-            <p className="notice" role="status">
-              Carregando releases…
-            </p>
-          ) : !releases.length ? (
+          {!releases.length ? (
             <p className="notice">Nenhuma release disponível.</p>
           ) : (
             <ul>
