@@ -1,13 +1,25 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
-export function buildIndex(source: string, output: string) {
+export function buildIndex(source: string, output: string, activeOnly = false) {
   using db = new Database(source, { readonly: true });
+  const suffix = activeOnly ? "-ativas" : "";
+  const filter = activeOnly ? "WHERE situacao_cadastral = '02'" : "";
   const bits = Buffer.alloc(12_500_000);
   const directory = Buffer.alloc(100_001 * 4);
   const chunks = [directory];
-  let primary = 0, branches = 0, skipped = 0, next = 0, last = -1;
+  let primary = 0,
+    branches = 0,
+    skipped = 0,
+    next = 0,
+    last = -1;
   let chunk = Buffer.alloc(300_000);
   let used = 0;
 
@@ -18,16 +30,25 @@ export function buildIndex(source: string, output: string) {
 
   // The snapshot's primary key already orders the records by root and order.
   const rows = db.query<{ root: number; ord: number | string }, []>(
-    "SELECT cnpj_basico AS root, cnpj_ordem AS ord FROM estabelecimentos ORDER BY cnpj_basico, cnpj_ordem"
+    `SELECT cnpj_basico AS root, cnpj_ordem AS ord FROM estabelecimentos ${filter} ORDER BY cnpj_basico, cnpj_ordem`,
   );
   for (const { root, ord } of rows.iterate()) {
     if (!Number.isInteger(root) || root < 0 || root >= 1e8)
       throw Error(`Invalid numeric root: ${root}`);
-    if (typeof ord === "string" && /^[A-Z0-9]{4}$/.test(ord) && /[A-Z]/.test(ord)) {
+    if (
+      typeof ord === "string" &&
+      /^[A-Z0-9]{4}$/.test(ord) &&
+      /[A-Z]/.test(ord)
+    ) {
       skipped++;
       continue;
     }
-    if (typeof ord !== "number" || !Number.isInteger(ord) || ord < 1 || ord > 9999)
+    if (
+      typeof ord !== "number" ||
+      !Number.isInteger(ord) ||
+      ord < 1 ||
+      ord > 9999
+    )
       throw Error(`Invalid order: ${ord}`);
     const key = root * 10000 + ord;
     if (key === last) continue;
@@ -53,8 +74,8 @@ export function buildIndex(source: string, output: string) {
   mkdirSync(dirname(output), { recursive: true });
   const temp = mkdtempSync(join(dirname(output), ".cnpj-"));
   try {
-    writeFileSync(join(temp, "cnpj.bitmap"), bits);
-    writeFileSync(join(temp, "filiais.bin"), Buffer.concat(chunks));
+    writeFileSync(join(temp, `cnpj${suffix}.bitmap`), bits);
+    writeFileSync(join(temp, `filiais${suffix}.bin`), Buffer.concat(chunks));
     renameSync(temp, output);
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -63,7 +84,10 @@ export function buildIndex(source: string, output: string) {
 }
 
 if (import.meta.main) {
-  const [source, output] = Bun.argv.slice(2);
-  if (!source || !output) throw Error("Expected estabelecimentos.sqlite and output directory");
-  console.log(buildIndex(source, output));
+  const [source, output, flag, ...extra] = Bun.argv.slice(2);
+  if (!source || !output)
+    throw Error("Expected estabelecimentos.sqlite and output directory");
+  if (extra.length || (flag !== undefined && flag !== "--ativas"))
+    throw Error("Expected --ativas");
+  console.log(buildIndex(source, output, flag === "--ativas"));
 }

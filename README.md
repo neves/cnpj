@@ -25,6 +25,35 @@ O comando compara o mês informado com o anterior e salva o resultado em `sqlite
 
 Consulte o [guia de uso](docs/guia.md) para importar ZIPs locais, consultar históricos e publicar bases.
 
+## Consultar CNPJs offline com Bun
+
+O pacote `cnpj-2026-12.cnpj` contém os quatro índices numéricos de uma competência. Instale uma vez em um diretório novo. Depois, as consultas usam apenas os arquivos locais.
+
+```sh
+bun lib/cnpj-offline.ts instalar exports/cnpj-2026-12.cnpj dados/2026-12
+bun lib/cnpj-offline.ts consultar dados/2026-12 00000000000191
+bun lib/cnpj-offline.ts consultar dados/2026-12 000000000002 --ativas
+```
+
+O SDK aceita os mesmos formatos e verificadores que o cliente HTTP. Uma resposta negativa em `--ativas` pode indicar ausência ou situação diferente de 02. Consulte primeiro o índice completo se precisar distinguir os dois casos.
+
+```ts
+import { criarClienteCnpjLocal } from "./lib/cnpj-offline";
+const todos = criarClienteCnpjLocal("dados/2026-12");
+const ativas = criarClienteCnpjLocal("dados/2026-12", true);
+await todos.exists("00.000.000/0001-91");
+await ativas.exists("000000000002");
+```
+
+Para distribuir outra competência, gere os dois pares de arquivos com os comandos da próxima seção e reúna-os na mesma pasta. Se os quatro arquivos já estiverem juntos, execute apenas a segunda linha.
+
+```sh
+cp exports/ativas-2026-12/{cnpj-ativas.bitmap,filiais-ativas.bin} exports/cnpj-2026-12/
+bun lib/cnpj-offline.ts empacotar exports/cnpj-2026-12 exports/cnpj-2026-12.cnpj
+```
+
+O formato `CNPJBR01` guarda quatro fluxos Brotli, na ordem do bitmap completo, máscara de atividade das raízes presentes, sequências de filiais e máscara de atividade das filiais presentes. O cabeçalho tem a assinatura de oito bytes, quatro tamanhos de 32 bits em little-endian e um SHA-256 dos primeiros 24 bytes e dos fluxos. O instalador verifica a integridade antes da extração. Use pacotes de origem confiável. O limite desta versão é de 20 milhões de ordens numéricas acima de 0001. Para atualizar, instale em uma nova pasta e altere o caminho usado pelo cliente.
+
 ## Consultar estabelecimentos por HTTP
 
 Gere os dois arquivos a partir da base mensal completa, indicando um novo diretório de saída.
@@ -40,6 +69,19 @@ import { criarClienteCnpj } from "./lib/cnpj-exists";
 const cliente = criarClienteCnpj("/cnpj-2026-12/cnpj.bitmap");
 await cliente.exists("00.000.000/0001-91");
 await cliente.exists("000000000002");
+```
+
+Para consultar apenas estabelecimentos ativos, gere o par em outro diretório e use a URL do bitmap de ativos.
+
+```sh
+bun lib/cnpj-exists-build.ts sqlite/2026-12/estabelecimentos.sqlite exports/ativas-2026-12 --ativas
+```
+
+Publique `cnpj-ativas.bitmap` e `filiais-ativas.bin` juntos. Eles podem coexistir com o par completo na mesma pasta. O cliente seleciona automaticamente o arquivo de filiais correspondente. O filtro usa a situação cadastral `02` de cada estabelecimento, independentemente da situação da matriz. Uma resposta negativa pode indicar tanto um cadastro ausente quanto um cadastro sem situação ativa.
+
+```ts
+const ativas = criarClienteCnpj("/cnpj-2026-12/cnpj-ativas.bitmap");
+await ativas.exists("000000000002");
 ```
 
 A consulta aceita CNPJ numérico completo com ou sem máscara, 12 dígitos sem verificadores ou a raiz de oito dígitos (com ou sem pontos) como atalho para a ordem 0001. Verificadores incorretos e ordem 0000 retornam false sem acesso à rede. Formatos inválidos e falhas HTTP geram exceção. A presença na competência não comprova situação ativa.
