@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Gera os assets C2"
+#MISE description="Gera os assets C5"
 #USAGE arg "<mes>" help="Competência YYYY-MM"
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
@@ -7,5 +7,5 @@ cd "$(dirname "$(realpath "$0")")/../.."
 mkdir -p tmp exports
 bin=$(mktemp tmp/autocomplete.XXXXXX)
 trap 'rm -f "$bin"' EXIT
-g++ -O3 -std=c++20 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3 -ldeflate -lyyjson -o "$bin"
-"$bin" "sqlite/$1" "exports/autocomplete-v2-$1"
+g++ -O3 -std=c++20 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3 -ldeflate -lyyjson -lpcre2-8 -o "$bin"
+"$bin" "sqlite/$1" "exports/autocomplete-v5-$1"

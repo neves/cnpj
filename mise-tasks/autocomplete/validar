@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Valida a versão configurada com o cliente publicado e o SQLite"
+#MISE description="Valida a versão configurada com o cliente minificado e o SQLite"
 #USAGE arg "<sqlite>" help="Diretório SQLite da competência"
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
-bun lib/check-autocomplete-assets.ts
+bash lib/prepare-autocomplete.sh
 dir=$(bun -e 'console.log(JSON.parse(await Bun.file("wrangler.autocomplete.jsonc").text()).assets.directory)')
-export CNPJ_CLIENT="${CNPJ_CLIENT:-$PWD/../cnpj-client/dist/index.js}"
 exec bun lab/autocomplete-assets/check-http.ts "$dir" "$1"

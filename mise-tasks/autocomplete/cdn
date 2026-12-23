@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Publica o módulo ESM em cdn.cnpjs.workers.dev"
-#USAGE flag "--dry-run" help="Valida sem publicar"
-set -euo pipefail
-cd "$(dirname "$(realpath "$0")")/../../../cnpj-client"
-if (( $# > 1 )) || [[ $# == 1 && $1 != --dry-run ]]; then exit 2; fi
-bun test
-bun run build:cdn
-exec bunx wrangler deploy --config wrangler.cdn.jsonc --no-autoconfig "$@"

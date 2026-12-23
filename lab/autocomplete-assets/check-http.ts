@@ -1,9 +1,8 @@
-const { criarAutocompleteCnpj } = await import(
-  process.env.CNPJ_CLIENT ?? "cnpj-client"
-);
+import { resolve } from "node:path";
 import { Database } from "bun:sqlite";
 import { strict as assert } from "node:assert";
 const [dir, sql] = Bun.argv.slice(2);
+const { criarAutocompleteCnpj } = await import(resolve(dir, "client.js"));
 let calls = 0, bytes = 0;
 using server = Bun.serve({
   hostname: "127.0.0.1",
@@ -32,7 +31,7 @@ for (const t of ["empresas", "simples"]) {
   db.run("ATTACH ? AS " + t, [sql + "/" + t + ".sqlite"]);
 }
 const query = db.query(
-  `SELECT razao_social,printf('%02d',porte_empresa) porte,printf('%04d',natureza_juridica) natureza_juridica,data_inicio_atividade d,identificador_matriz_filial m,printf('%07d',cnae_fiscal_principal) cnae_principal,nome_fantasia,cep,numero,complemento,opcao_simples s,opcao_mei mei,situacao_cadastral status FROM estabelecimentos JOIN empresas.empresas USING(cnpj_basico) LEFT JOIN simples.simples USING(cnpj_basico) WHERE cnpj_basico=? AND cnpj_ordem=? AND cnpj_dv=?`,
+  `SELECT razao_social,printf('%02d',porte_empresa) porte,printf('%04d',natureza_juridica) natureza_juridica,data_inicio_atividade d,identificador_matriz_filial m,printf('%07d',cnae_fiscal_principal) cnae_principal,nome_fantasia,cep,numero,complemento,ddd_1,telefone_1,ddd_2,telefone_2,correio_eletronico,opcao_simples s,opcao_mei mei,situacao_cadastral status FROM estabelecimentos JOIN empresas.empresas USING(cnpj_basico) LEFT JOIN simples.simples USING(cnpj_basico) WHERE cnpj_basico=? AND cnpj_ordem=? AND cnpj_dv=?`,
 );
 let tested = 0, branches = 0, absent = 0;
 async function verify(id: string) {
@@ -51,8 +50,22 @@ async function verify(id: string) {
     return;
   }
   const d = String(r.d).padStart(8, "0");
+  const compact = (s: string | null) =>
+    s?.replace(/ +/g, " ").replace(/^ | $/g, "") || null;
+  function phone(k: number) {
+    const d = String(r["ddd_" + k]), t = String(r["telefone_" + k]);
+    return /^[1-9]\d$/.test(d) && /^\d{8}$/.test(t) && Number(t) ? d + t : null;
+  }
+  const first = phone(1), second = phone(2);
+  const mail = (r.correio_eletronico || "").toLowerCase().replace(/ {2,}@/, "@")
+    .match(
+      /(?<![a-z0-9._%+'-])[a-z0-9_%+'-]+(?:\.[a-z0-9_%+'-]+)*@[ \t]*(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?![a-z0-9-])/,
+    );
   const expected = {
-    razao_social: r.razao_social,
+    telefone_1: first,
+    telefone_2: first === second ? null : second,
+    email: mail ? mail[0].replace(/[ \t]/g, "") : null,
+    razao_social: compact(r.razao_social) ?? "",
     porte: r.porte,
     natureza_juridica: r.natureza_juridica,
     data_abertura: r.d
@@ -60,14 +73,16 @@ async function verify(id: string) {
       : null,
     matriz_filial: String(r.m),
     cnae_principal: r.cnae_principal,
-    nome_fantasia: r.nome_fantasia || null,
-    cep: r.cep == null || r.cep === "" ? null : String(r.cep),
+    nome_fantasia: compact(r.nome_fantasia),
+    cep: Number(r.cep) ? String(Number(r.cep)).padStart(8, "0") : null,
     numero: r.numero == null || r.numero === "" ? null : String(r.numero),
-    complemento: r.complemento || null,
+    complemento: compact(r.complemento),
     simples: r.s == null ? null : !!r.s,
     mei: r.mei == null ? null : !!r.mei,
   };
-  assert(Bun.deepEquals(result, expected), "field mismatch");
+  for (const [key, value] of Object.entries(expected)) {
+    assert(result?.[key] === value, "Field mismatch: " + key);
+  }
   tested++;
   if (r.m == 2) branches++;
 }

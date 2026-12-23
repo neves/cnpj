@@ -27,17 +27,17 @@ Consulte o [guia de uso](docs/guia.md) para importar ZIPs locais, consultar hist
 
 ## Autocomplete de CNPJs ativos com Workers Static Assets
 
-O [cnpj-client](https://github.com/neves/cnpj-client) usa um GET por consulta e interpreta os códigos diretamente, sem dicionários.
+O [cnpj-client](https://github.com/neves/cnpj-client) usa um GET por consulta e reconstrói localmente os contatos com uma lista fixa de dez domínios de e-mail.
 
 ```js
-import { criarClienteCnpj } from "https://cdn.cnpjs.workers.dev/client.js";
+import { criarClienteCnpj } from "https://autocomplete.cnpjs.workers.dev/client.js";
 const { buscarCnpj } = criarClienteCnpj();
 const dados = await buscarCnpj("00.000.000/0001-91");
 ```
 
 ### Gerar, validar e publicar
 
-Use C++20, OpenMP, SQLite com JSON, yyjson e libdeflate. Os três bancos da competência ficam em `sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 8 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
+Use C++20, OpenMP, SQLite com JSON, yyjson, PCRE2 de 8 bits e libdeflate. Os três bancos da competência ficam em `sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 8 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
 
 ```sh
 (cd ../cnpj-client && bun install --frozen-lockfile && bun run build)
@@ -46,15 +46,23 @@ mise run autocomplete:gerar 2026-12
 mise run autocomplete:validar sqlite/2026-12
 mise run deploy --dry-run
 mise run deploy
-# Somente quando o JavaScript mudar
-mise run autocomplete:cdn
 ```
 
-Os comandos usam as credenciais locais do mise. O Worker autocomplete-v2 contém 20 mil binários em 200 pastas. O Worker cdn serve o módulo. O host original continua exclusivo para clientes C1. Veja o [formato C2](docs/autocomplete-format.md).
+Os comandos usam as credenciais locais do mise. O Worker autocomplete publica 19.900 binários em 199 pastas e o módulo client.js, totalizando 19.901 assets. Veja o [formato C5](docs/autocomplete-format.md). Após o deploy, rode `bun lab/autocomplete-assets/check-cdn.ts` para conferir o módulo público e testar consultas.
 
-### Validação C2 de dezembro de 2026
+### Validação local C5 de dezembro de 2026
 
-Os 20.000 arquivos somam 783.680.285 bytes. A média foi 38,27 KiB, o p95 foi 39,51 KiB e o máximo foi 41,09 KiB. Ao migrar, comparamos os códigos numéricos e os demais campos dos 28.951.681 registros com os arquivos C1. O teste HTTP local verificou 600 ativos e 100 inativos contra o SQLite. Para conferir o módulo público após o deploy, rode `bun lab/autocomplete-assets/check-cdn.ts` com a build do CDN em `../cnpj-client/.cdn`. A comparação entre origens pressupõe a mesma competência.
+Os 19.900 binários somam 1.144.243.828 bytes para 28.951.681 estabelecimentos ativos. A média foi 56,15 KiB, o p95 foi 57,87 KiB e o máximo foi 60,32 KiB. O módulo minificado ocupa 2.705 bytes ou 1.589 bytes com GZIP. Foram conferidas 701 consultas HTTP contra o SQLite, incluindo uma ordem alfanumérica e 100 inativos.
+
+O cliente C5 requer dados C5. A troca de formato exige atualizar também os clientes que incorporam o decoder.
+
+### Histórico C3 de dezembro de 2026
+
+Os 19.900 binários contêm 28.951.681 registros e somam 783.656.293 bytes. A média foi 38,46 KiB, o p95 foi 39,72 KiB e o máximo foi 41,38 KiB. O módulo minificado ocupa 2.373 bytes.
+
+### Histórico da versão C2 de dezembro de 2026
+
+Os 20.000 arquivos somam 783.680.285 bytes. A média foi 38,27 KiB, o p95 foi 39,51 KiB e o máximo foi 41,09 KiB. Ao migrar, comparamos os códigos numéricos e os demais campos dos 28.951.681 registros com os arquivos C1. O teste HTTP local verificou 600 ativos e 100 inativos contra o SQLite.
 
 ### Histórico da versão C1 de dezembro de 2026
 

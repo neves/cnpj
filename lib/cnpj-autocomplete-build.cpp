@@ -1,5 +1,6 @@
 // g++ -std=c++20 -O3 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3
-// -ldeflate -lyyjson -o build-autocomplete
+// -ldeflate -lyyjson -lpcre2-8 -o build-autocomplete
+#define PCRE2_CODE_UNIT_WIDTH 8
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -10,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include <libdeflate.h>
+#include <pcre2.h>
 
 #include <memory>
 #include <sqlite3.h>
@@ -63,15 +65,18 @@ struct Cursor {
   }
 };
 
-constexpr int shards = 200;
-int asset(int root, int order) { return (root + 7919LL * (order - 1)) % 20000; }
+constexpr int shards = 199;
+int asset(int root, int order) {
+  return (root + 7919LL * (order - 1)) % (shards * 100);
+}
 int orderOf(const string &id) { return stoi(id.substr(8, 4), nullptr, 36); }
 void extract(fs::path src, fs::path tmp) {
   Cursor e(src / "estabelecimentos.sqlite",
            R"(SELECT cnpj_basico,cnpj_ordem,cnpj_dv,
  json_array(CASE WHEN data_inicio_atividade>0 THEN printf('%08d',data_inicio_atividade) END,
  CAST(identificador_matriz_filial AS TEXT),printf('%07d',cnae_fiscal_principal),nullif(nome_fantasia,''),
- nullif(CAST(cep AS TEXT),''),nullif(CAST(numero AS TEXT),''),nullif(complemento,''))
+ nullif(CAST(cep AS TEXT),''),nullif(CAST(numero AS TEXT),''),nullif(complemento,''),CAST(ddd_1 AS TEXT),CAST(telefone_1 AS TEXT),
+ CAST(ddd_2 AS TEXT),CAST(telefone_2 AS TEXT),correio_eletronico)
  FROM estabelecimentos WHERE situacao_cadastral='02' ORDER BY cnpj_basico,cnpj_ordem,cnpj_dv)");
   Cursor c(
       src / "empresas.sqlite",
@@ -141,16 +146,15 @@ template <class F> void scan(fs::path path, F apply) {
   while (getline(in, line)) {
     unique_ptr<yyjson_doc, decltype(&yyjson_doc_free)> doc(
         yyjson_read(line.data(), line.size(), 0), yyjson_doc_free);
-    require(doc && yyjson_arr_size(yyjson_doc_get_root(doc.get())) == 13,
+    require(doc && yyjson_arr_size(yyjson_doc_get_root(doc.get())) == 18,
             "Bad row");
     apply(Row{yyjson_doc_get_root(doc.get())});
   }
   require(in.eof(), "Read failed");
 }
 struct Record {
-  int q, o, date, flags, porte, nature, cnae;
-  array<string, 5> values;
-  array<unsigned char, 5> lengths;
+  int q, o, date, flags, nature, cnae, contacts, emailLength;
+  array<string, 8> values;
   auto key() const { return tuple{o != 1, q, o}; }
 };
 int dateOf(Row r) {
@@ -165,6 +169,66 @@ int dateOf(Row r) {
   auto n = (sys_days{ymd} - sys_days{year{1891} / 10 / 23}).count();
   require(ymd.ok() && n >= 0 && n < 65535, "Date out of range");
   return n;
+}
+string compactSpaces(const string &input) {
+  string out;
+  bool space = false;
+  for (char c : input) {
+    if (c == ' ') {
+      space = !out.empty();
+      continue;
+    }
+    if (space)
+      out += ' ';
+    out += c;
+    space = false;
+  }
+  return out;
+}
+string phone(Row r, int k) {
+  if (yyjson_is_null(r.get(k)) || yyjson_is_null(r.get(k + 1)))
+    return {};
+  auto d = r.str(k), t = r.str(k + 1);
+  if (d.size() != 2 || d[0] == '0' || t.size() != 8 || t == "00000000" ||
+      (d + t).find_first_not_of("0123456789") != string::npos)
+    return {};
+  return d + t;
+}
+// First recognizable address in the free-form source field.
+string firstEmail(string v) {
+  static const auto pattern = [] {
+    int error;
+    PCRE2_SIZE pos;
+    auto re = pcre2_compile(
+        (PCRE2_SPTR) R"((?<![a-z0-9._%+'-])[a-z0-9_%+'-]+(?:\.[a-z0-9_%+'-]+)*@[ \t]*(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?![a-z0-9-]))",
+        PCRE2_ZERO_TERMINATED, PCRE2_CASELESS, &error, &pos, nullptr);
+    require(re, "Email pattern");
+    pcre2_jit_compile(re, PCRE2_JIT_COMPLETE);
+    return unique_ptr<pcre2_code, decltype(&pcre2_code_free)>(re,
+                                                              pcre2_code_free);
+  }();
+  thread_local unique_ptr<pcre2_match_data, decltype(&pcre2_match_data_free)>
+      match(pcre2_match_data_create_from_pattern(pattern.get(), nullptr),
+            pcre2_match_data_free);
+  for (auto &c : v)
+    if (c >= 'A' && c <= 'Z')
+      c += 'a' - 'A';
+  auto at = v.find('@');
+  if (at != string::npos && at > 0 && v[at - 1] == ' ') {
+    auto i = v.find_last_not_of(' ', at - 1);
+    if (i != string::npos && at - i > 2)
+      v.erase(i + 1, at - i - 1);
+  }
+  int rc = pcre2_match(pattern.get(), (PCRE2_SPTR)v.data(), v.size(), 0, 0,
+                       match.get(), nullptr);
+  if (rc == PCRE2_ERROR_NOMATCH)
+    return {};
+  require(rc > 0, "Email matching failed");
+  auto offsets = pcre2_get_ovector_pointer(match.get());
+  string email = v.substr(offsets[0], offsets[1] - offsets[0]);
+  erase(email, ' ');
+  erase(email, '\t');
+  return email;
 }
 Record convert(Row r, int group, int &slot) {
   string id = r.str(0);
@@ -185,7 +249,7 @@ Record convert(Row r, int group, int &slot) {
   auto unit = r.str(5);
   require(unit == "1" || unit == "2", "Invalid unit");
   Record a{};
-  a.q = root / 20000;
+  a.q = root / (shards * 100);
   a.o = o;
   a.date = dateOf(r);
   auto number = [&](int field, size_t width) {
@@ -195,9 +259,18 @@ Record convert(Row r, int group, int &slot) {
             "Invalid numeric code");
     return stoi(code);
   };
-  a.flags = (unit == "2") * 16 + r.flag(11) * 4 + r.flag(12);
-  a.porte = number(2, 2);
-  a.nature = number(3, 4);
+  int simples = r.flag(16), mei = r.flag(17);
+  require((simples == 2) == (mei == 2), "Unexpected Simples/MEI");
+  constexpr array sizes = {0, 1, 3, 5};
+  int size = find(sizes.begin(), sizes.end(), number(2, 2)) - sizes.begin();
+  int nature = number(3, 4), p = nature / 10;
+  int rem = (4 * (p / 100) + 3 * (p / 10 % 10) + 2 * (p % 10)) % 11;
+  require(size < 4 && (p < 511 || nature == 8885) &&
+              nature % 10 == (rem < 2 ? 0 : 11 - rem),
+          "Invalid company codes");
+  a.nature = nature == 8885 ? 511 : p;
+  a.flags = (simples == 2 ? 4 : 2 * simples + mei) | (size << 3) |
+            ((unit == "2") << 5) | ((a.nature >> 8) << 6);
   a.cnae = number(6, 7);
   for (int k = 0; k < 5; k++) {
     int field = k ? k + 6 : 1;
@@ -205,14 +278,57 @@ Record convert(Row r, int group, int &slot) {
       continue;
     auto &v = a.values[k];
     v = r.str(field);
+    if (field == 8) {
+      v.erase(0, v.find_first_not_of(' '));
+      require(v.size() <= 8 &&
+                  v.find_first_not_of("0123456789") == string::npos,
+              "Invalid CEP");
+      if (v.find_first_not_of('0') == string::npos) {
+        v.clear();
+        continue;
+      }
+      v.insert(0, 8 - v.size(), '0');
+    }
     if (!k && v.starts_with(id.substr(0, 2) + "." + id.substr(2, 3) + "." +
                             id.substr(5, 3) + " ")) {
       v.erase(0, 11);
       a.flags |= 128;
     }
-    require(v.size() < 255, "String too long");
-    a.lengths[k] = v.size() + 1;
+    if (k == 0 || k == 1 || k == 4)
+      v = compactSpaces(v);
+    require(v.size() <= 255, "String too long");
   }
+  auto &email = a.values[5];
+  if (!yyjson_is_null(r.get(15)))
+    email = firstEmail(r.str(15));
+  // IDs are immutable for C5. Unknown domains stay in the string.
+  static constexpr string_view domains[] = {
+      "gmail.com",           "hotmail.com",   "yahoo.com.br", "outlook.com",
+      "terra.com.br",        "uol.com.br",    "icloud.com",   "bol.com.br",
+      "contabilizei.com.br", "maismei.com.br"};
+  if (!email.empty()) {
+    auto at = email.find('@');
+    auto domain = string_view(email).substr(at + 1);
+    auto it = find(begin(domains), end(domains), domain);
+    if (it == end(domains))
+      a.emailLength = 64;
+    else {
+      a.contacts = it - begin(domains);
+      email.resize(at);
+    }
+    require(email.size() < 64, "Email too long");
+    a.emailLength += email.size();
+  }
+  a.values[6] = phone(r, 11);
+  a.values[7] = phone(r, 13);
+  if (a.values[6] == a.values[7])
+    a.values[7].clear();
+  if (!a.values[2].empty())
+    a.contacts |= 32;
+  if (!a.values[6].empty())
+    a.contacts |= 64;
+  if (!a.values[7].empty())
+    a.contacts |= 128;
   return a;
 }
 string pad(int v, int n) {
@@ -225,7 +341,7 @@ string encode(vector<Record> &rows, int file) {
   int n = rows.size(), main = count_if(rows.begin(), rows.end(),
                                        [](auto &r) { return r.o == 1; });
   require(n < 65536, "Too many rows");
-  string b = "C2";
+  string b = "C5";
   auto put = [&](uint64_t v, int len) {
     while (len--) {
       b += char(v);
@@ -236,7 +352,7 @@ string encode(vector<Record> &rows, int file) {
 
   put(n, 2);
   put(main, 2);
-  b.resize(8 + 625);
+  b.resize(8 + 629);
   for (int i = 0; i < n; i++) {
     auto &r = rows[i];
     require(!i || r.key() != rows[i - 1].key(), "Duplicate key");
@@ -246,31 +362,28 @@ string encode(vector<Record> &rows, int file) {
       put((uint64_t(r.q) << 21) + r.o, 5);
   }
   auto start = b.size();
-  b.resize(start + 14 * n);
+  b.resize(start + 13 * n);
   int last = 0;
   for (int i = 0; i < n; i++) {
     auto &r = rows[i];
     uint16_t d = r.date - last;
     last = r.date;
     int k = 0;
-    // The high bit of the subclass byte holds bit 16 of the five-digit class.
-    const int mainCode = r.cnae / 100;
+    auto &v = r.values;
     for (int x :
-         {int(d), d >> 8, r.flags, r.porte, r.nature, r.nature >> 8, mainCode,
-          mainCode >> 8, (mainCode >> 16) * 128 + r.cnae % 100})
+         {int(d), d >> 8, r.flags, r.nature, r.cnae, r.cnae >> 8, r.cnae >> 16,
+          int(v[0].size()), int(v[1].size()), int(v[3].size()),
+          int(v[4].size()), r.emailLength, r.contacts})
       b[start + n * (k++) + i] = char(x);
-    for (auto len : r.lengths)
-      b[start + n * (k++) + i] = len;
   }
-  for (int k = 0; k < 5; k++)
+  for (int k = 0; k < 8; k++)
     for (auto &r : rows)
       b += r.values[k];
   return b;
 }
 void pack(fs::path src, fs::path dest) {
   fs::create_directory(dest / "assets");
-  // Wrangler consumes _headers at deploy time. Only the binaries are public
-  // assets.
+  // Wrangler consumes _headers at deploy time.
   ofstream headers;
   headers.exceptions(ios::badbit | ios::failbit);
   headers.open(dest / "assets" / "_headers");
