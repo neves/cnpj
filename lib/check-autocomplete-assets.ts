@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  assert.equal(files.length, 203);
+  assert.equal(files.length, 204);
+  assert(readFileSync(resolve(dir, "favicon.ico")).equals(readFileSync("../cnpj-client/site/favicon.ico")));
   const cnaes = JSON.parse(readFileSync(resolve(dir, "cnae.json"), "utf8"));
   assert(Object.keys(cnaes).length > 0);
   for (const [code, name] of Object.entries(cnaes)) {
