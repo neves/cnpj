@@ -55,3 +55,14 @@ C5 é incompatível com C3. Valide o módulo junto com os dados antes de publica
 A geração exporta todos os registros de `cnaes.sqlite` da competência para [cnae.json](https://autocomplete.cnpjs.workers.dev/cnae.json). Cada chave é um código de sete dígitos, incluindo zeros à esquerda, e o valor é a descrição. A demonstração carrega esse dicionário uma vez por página e mantém o código visível se a descrição estiver indisponível.
 
 O arquivo [natureza.json](https://autocomplete.cnpjs.workers.dev/natureza.json) vem de `naturezas.sqlite` da mesma competência. As chaves têm quatro dígitos, incluindo `0000` para natureza não informada. A demonstração usa o campo `natureza_juridica` para consultar a descrição.
+
+## Consulta aos dicionários
+
+O [índice do Worker](https://autocomplete.cnpjs.workers.dev/) permite buscar por código ou descrição. As chaves são strings com zeros à esquerda. Os códigos de municípios seguem a Receita Federal.
+
+- [cnae.json](https://autocomplete.cnpjs.workers.dev/cnae.json) — Atividades econômicas (CNAE), 7 dígitos
+- [natureza.json](https://autocomplete.cnpjs.workers.dev/natureza.json) — Naturezas jurídicas, 4 dígitos
+- [municipio.json](https://autocomplete.cnpjs.workers.dev/municipio.json) — Municípios da Receita Federal, 4 dígitos
+- [pais.json](https://autocomplete.cnpjs.workers.dev/pais.json) — Países, 3 dígitos
+- [motivo.json](https://autocomplete.cnpjs.workers.dev/motivo.json) — Motivos da situação cadastral, 2 dígitos
+- [qualificacao.json](https://autocomplete.cnpjs.workers.dev/qualificacao.json) — Qualificações dos sócios, 2 dígitos

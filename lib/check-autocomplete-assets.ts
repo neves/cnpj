@@ -5,11 +5,15 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  assert.equal(files.length, 205);
+  assert.equal(files.length, 209);
   assert(readFileSync(resolve(dir, "favicon.ico")).equals(readFileSync("../cnpj-client/site/favicon.ico")));
   for (const [file, pattern] of [
     ["cnae.json", /^\d{7}$/],
     ["natureza.json", /^\d{4}$/],
+    ["municipio.json", /^\d{4}$/],
+    ["pais.json", /^\d{3}$/],
+    ["motivo.json", /^\d{2}$/],
+    ["qualificacao.json", /^\d{2}$/],
   ] as const) {
     const names = JSON.parse(readFileSync(resolve(dir, file), "utf8"));
     assert(Object.keys(names).length > 0, file);
