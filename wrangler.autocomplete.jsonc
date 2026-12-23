@@ -5,7 +5,7 @@
   "preview_urls": false,
   "assets": {
     "directory": "./exports/autocomplete-v5-2026-12/assets",
-    "html_handling": "none",
+    "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"
   }
 }

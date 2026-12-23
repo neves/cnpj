@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  assert.equal(files.length, 201);
+  assert.equal(files.length, 202);
+  assert.match(readFileSync(resolve(dir, "index.html"), "utf8"), /from "\.\/client\.js"/);
   assert(
     readFileSync(resolve(dir, "client.js")).equals(
       readFileSync("../cnpj-client/dist/index.min.js"),

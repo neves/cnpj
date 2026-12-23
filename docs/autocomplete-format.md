@@ -48,6 +48,6 @@ Quando há correspondência, apenas a parte anterior a `@` ocupa o bloco. Os dem
 
 ## Atualizações
 
-O Worker autocomplete publica 19.900 binários e client.js juntos. O primeiro carregamento do módulo é separado da consulta. Um navegador pode revalidar a resposta com ETag, mas uma página aberta conserva o módulo já importado. Cada pedido usa o manifesto de uma versão do Worker. Durante a propagação, consultas consecutivas podem ver meses diferentes. Veja [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/).
+O Worker autocomplete publica 19.900 binários, client.js e a [demonstração na raiz](https://autocomplete.cnpjs.workers.dev/) juntos. O primeiro carregamento do módulo é separado da consulta. Um navegador pode revalidar a resposta com ETag, mas uma página aberta conserva o módulo já importado. Cada pedido usa o manifesto de uma versão do Worker. Durante a propagação, consultas consecutivas podem ver meses diferentes. Veja [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/).
 
 C5 é incompatível com C3. Valide o módulo junto com os dados antes de publicar. Clientes antigos e páginas já abertas precisam atualizar o módulo para consultar C5.
