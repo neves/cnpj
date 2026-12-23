@@ -78,3 +78,19 @@ curl -fsSL https://raw.githubusercontent.com/kelvins/municipios-brasileiros/main
 curl -fsSL https://servicodados.ibge.gov.br/api/v1/localidades/municipios -o tmp/ibge.json
 python3 lib/municipios/atualizar.py tmp/municipios.csv tmp/ibge.json
 ```
+
+## Aquecimento do cache
+
+A geração mensal cria `.warm-pending` fora dos assets. Após o deploy bem-sucedido na mesma máquina, a tarefa de publicação dispara a Action com concorrência 1 e remove o marcador. É necessário ter o GitHub CLI autenticado com permissão de disparar workflows. Um dry run ou uma atualização apenas da página não inicia outro aquecimento.
+
+Para executar manualmente, use a aba Actions ou o comando abaixo. O parâmetro aceita inteiros de 1 a 64 e o padrão é 1.
+
+```sh
+gh workflow run autocomplete-cache.yml --repo neves/cnpj -f concurrency=1
+```
+
+O container já inclui Bun. O script confirma que a Cloudflare identifica a saída como US antes de enviar HEAD para os 19.900 arquivos. Se o runner sair por outro país, o job falha antes do aquecimento. Para testar de outra região, execute localmente `bun lib/warm-autocomplete.ts 1 BR` a partir do Brasil.
+
+Cada tentativa registra o tempo decorrido desde o começo do aquecimento, duração em ms, caminho, tentativa, HTTP, CF-Cache-Status e datacenter do CF-Ray. Falhas de rede, HTTP 408, 429 e 5xx têm até três novas tentativas após 1, 2 e 4 segundos. O resumo usa todas as tentativas, incluindo erros, para a média e os percentis pelo posto mais próximo. O tempo total inclui as esperas. O job falha se algum arquivo continuar indisponível.
+
+Um HIT indica o resultado naquela requisição. Para comparar regiões, consulte arquivos distintos no Brasil antes e depois da passagem do runner, verificando nos logs a ordem dos acessos. Uma consulta HEAD também pode preencher o cache local.

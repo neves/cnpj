@@ -6,4 +6,12 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 if (( $# > 1 )) || [[ $# == 1 && $1 != --dry-run ]]; then exit 2; fi
 bash lib/prepare-autocomplete.sh
-exec bunx wrangler deploy --config wrangler.autocomplete.jsonc --no-autoconfig "$@"
+bunx wrangler deploy --config wrangler.autocomplete.jsonc --no-autoconfig "$@"
+if [[ ${1:-} != --dry-run ]]; then
+  assets=$(bun -e 'console.log(JSON.parse(await Bun.file("wrangler.autocomplete.jsonc").text()).assets.directory)')
+  pending="$(dirname "$assets")/.warm-pending"
+  if [[ -f $pending ]]; then
+    gh workflow run autocomplete-cache.yml --repo neves/cnpj --ref main -f concurrency=1
+    rm "$pending"
+  fi
+fi
