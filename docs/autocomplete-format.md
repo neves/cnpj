@@ -51,3 +51,5 @@ Quando há correspondência, apenas a parte anterior a `@` ocupa o bloco. Os dem
 O Worker autocomplete publica 19.900 binários, client.js e a [demonstração na raiz](https://autocomplete.cnpjs.workers.dev/) juntos. O primeiro carregamento do módulo é separado da consulta. Um navegador pode revalidar a resposta com ETag, mas uma página aberta conserva o módulo já importado. Cada pedido usa o manifesto de uma versão do Worker. Durante a propagação, consultas consecutivas podem ver meses diferentes. Veja [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/).
 
 C5 é incompatível com C3. Valide o módulo junto com os dados antes de publicar. Clientes antigos e páginas já abertas precisam atualizar o módulo para consultar C5.
+
+A geração exporta todos os registros de `cnaes.sqlite` da competência para [cnae.json](https://autocomplete.cnpjs.workers.dev/cnae.json). Cada chave é um código de sete dígitos, incluindo zeros à esquerda, e o valor é a descrição. A demonstração carrega esse dicionário uma vez por página e mantém o código visível se a descrição estiver indisponível.

@@ -5,7 +5,12 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  assert.equal(files.length, 202);
+  assert.equal(files.length, 203);
+  const cnaes = JSON.parse(readFileSync(resolve(dir, "cnae.json"), "utf8"));
+  assert(Object.keys(cnaes).length > 0);
+  for (const [code, name] of Object.entries(cnaes)) {
+    assert(/^\d{7}$/.test(code) && typeof name === "string" && name.trim(), code);
+  }
   assert.match(readFileSync(resolve(dir, "index.html"), "utf8"), /from "\.\/client\.js"/);
   assert(
     readFileSync(resolve(dir, "client.js")).equals(
