@@ -1,0 +1,26 @@
+name: Aquecer cache do autocomplete
+on:
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: Requisições simultâneas (1 a 64)
+        type: number
+        required: true
+        default: 1
+permissions:
+  contents: read
+concurrency:
+  group: autocomplete-cache
+  cancel-in-progress: false
+jobs:
+  aquecer:
+    runs-on: ubuntu-24.04
+    container: oven/bun:1.4.5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Aquecer os 19.900 arquivos a partir dos EUA
+        env:
+          PARALLEL: ${{ inputs.concurrency }}
+        run: bun lib/warm-autocomplete.ts "$PARALLEL" US
