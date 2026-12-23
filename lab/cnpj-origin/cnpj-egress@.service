@@ -1,0 +1,13 @@
+[Unit]
+Description=Limite de saída da VM dedicada na interface %I
+BindsTo=sys-subsystem-net-devices-%i.device
+After=sys-subsystem-net-devices-%i.device
+Before=cnpj-origin.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/tc qdisc add dev %I root handle 7c: tbf rate 20mbit burst 256kb latency 100ms
+ExecStop=/usr/sbin/tc qdisc del dev %I root handle 7c:
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes

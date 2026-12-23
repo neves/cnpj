@@ -1,0 +1,6 @@
+apsw==3.55.0.0
+brotli==1.2.1
+msgpack==1.2.4
+orjson==3.13.0
+pyarrow==27.0.0
+zstandard==0.26.0

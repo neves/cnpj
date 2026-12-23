@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Publica os assets do autocomplete no Cloudflare Workers"
+#MISE alias="deploy"
+#USAGE flag "--dry-run" help="Valida os assets sem publicar"
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+exec bunx wrangler deploy --config wrangler.autocomplete.jsonc --no-autoconfig "$@"

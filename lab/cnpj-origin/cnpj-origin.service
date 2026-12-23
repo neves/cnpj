@@ -1,0 +1,28 @@
+[Unit]
+Description=Consulta de CNPJ em SQLite
+After=local-fs.target
+RequiresMountsFor=/srv/cnpj
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/cnpj
+Environment=PORT=3137
+Environment=ORIGIN_RPS=50
+EnvironmentFile=/etc/cnpj-origin.env
+ExecStart=/usr/local/bin/bun /opt/cnpj/server.js /srv/cnpj/${MONTH} ${MONTH}
+Restart=on-failure
+RestartSec=5
+MemoryMax=640M
+MemorySwapMax=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

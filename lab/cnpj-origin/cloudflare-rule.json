@@ -1,0 +1,9 @@
+{
+  "description": "Cache das consultas públicas de CNPJ por competência",
+  "expression": "(http.host eq \"cnpj.example.org\" and http.request.method in {\"GET\" \"HEAD\"} and starts_with(http.request.uri.path, \"/v1/\") and http.request.uri.query eq \"\")",
+  "action": "set_cache_settings",
+  "action_parameters": {
+    "cache": true,
+    "edge_ttl": { "mode": "respect_origin" }
+  }
+}
