@@ -66,3 +66,15 @@ O [índice do Worker](https://autocomplete.cnpjs.workers.dev/) permite buscar po
 - [pais.json](https://autocomplete.cnpjs.workers.dev/pais.json) — Países, 3 dígitos
 - [motivo.json](https://autocomplete.cnpjs.workers.dev/motivo.json) — Motivos da situação cadastral, 2 dígitos
 - [qualificacao.json](https://autocomplete.cnpjs.workers.dev/qualificacao.json) — Qualificações dos sócios, 2 dígitos
+
+### Municípios
+
+O valor de cada chave de `municipio.json` passou de texto para um objeto. Para obter o nome, use `municipios["7107"].nome`. A chave continua sendo o código de quatro dígitos da Receita. O campo `ibge` é uma string de sete dígitos. Para `9707` (Exterior), `uf` e `ibge` são nulos.
+
+O mapa local usa a correspondência entre `siafi_id` e `codigo_ibge` de [Municípios Brasileiros](https://github.com/kelvins/municipios-brasileiros) (Kelvin S. do Prado, MIT). Os nomes e as UFs vêm da API de Localidades do IBGE. Quando houver alterações territoriais, atualize o mapa antes de gerar os assets e revise as diferenças.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kelvins/municipios-brasileiros/main/csv/municipios.csv -o tmp/municipios.csv
+curl -fsSL https://servicodados.ibge.gov.br/api/v1/localidades/municipios -o tmp/ibge.json
+python3 lib/municipios/atualizar.py tmp/municipios.csv tmp/ibge.json
+```
