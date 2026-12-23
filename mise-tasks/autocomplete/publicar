@@ -4,4 +4,6 @@
 #USAGE flag "--dry-run" help="Valida os assets sem publicar"
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
+if (( $# > 1 )) || [[ $# == 1 && $1 != --dry-run ]]; then exit 2; fi
+bun lib/check-autocomplete-assets.ts
 exec bunx wrangler deploy --config wrangler.autocomplete.jsonc --no-autoconfig "$@"

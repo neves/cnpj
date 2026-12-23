@@ -27,59 +27,36 @@ Consulte o [guia de uso](docs/guia.md) para importar ZIPs locais, consultar hist
 
 ## Autocomplete de CNPJs ativos com Workers Static Assets
 
-O navegador baixa um único arquivo binário com GET, sem Range nem índice externo. O client inclui os dicionários e usa `DecompressionStream("gzip")`. A função retorna os dados de um CNPJ exato com situação cadastral 02 na competência publicada. Um CNPJ ausente ou inativo retorna `null`. Erros de transporte, formato de entrada e leitura geram exceção. Uma consulta de endereço pelo CEP é independente.
+O [cnpj-client](https://github.com/neves/cnpj-client) usa um GET por consulta e interpreta os códigos diretamente, sem dicionários.
 
-```ts
-import { criarAutocompleteCnpj } from "./lib/cnpj-autocomplete";
-
-const consultar = criarAutocompleteCnpj("https://autocomplete.cnpjs.workers.dev");
-const dados = await consultar("00.000.000/0001-91");
-if (dados?.cep) {
-  // Consulte o serviço de CEP da aplicação. Preserve dados.numero e dados.complemento.
-}
+```js
+import { criarClienteCnpj } from "https://cdn.cnpjs.workers.dev/client.js";
+const { buscarCnpj } = criarClienteCnpj();
+const dados = await buscarCnpj("00.000.000/0001-91");
 ```
 
-A entrada aceita 14 caracteres com ou sem máscara, inclusive ordem alfanumérica com raiz numérica, ou 12 dígitos com cálculo local dos verificadores. A ordem 0000 ou um DV incorreto retorna `null` sem acesso à rede.
+### Gerar, validar e publicar
 
-O objeto retornado possui apenas estes campos.
-
-| Campo | Representação |
-|---|---|
-| `razao_social` | Nome empresarial |
-| `porte` | Código de dois dígitos |
-| `data_abertura` | Início das atividades do estabelecimento em AAAA-MM-DD ou `null` |
-| `natureza_juridica` | Código de quatro dígitos |
-| `matriz_filial` | Código da Receita, `"1"` para matriz ou `"2"` para filial |
-| `cnae_principal` | Código de sete dígitos |
-| `nome_fantasia`, `cep`, `numero`, `complemento` | Texto ou `null`, preservando zeros à esquerda |
-| `simples`, `mei` | Booleanos ou `null` se a raiz não aparece na tabela Simples |
-
-### Gerar e validar
-
-O gerador requer C++20, OpenMP, SQLite com funções JSON, yyjson e libdeflate. Use as bases `empresas.sqlite`, `estabelecimentos.sqlite` e `simples.sqlite` da mesma competência, reserve cerca de 8 GB livres e escolha um destino novo. Os dados são montados em uma pasta temporária antes da troca de nome. O gerador recusa sobrescrever uma exportação existente.
+Use C++20, OpenMP, SQLite com JSON, yyjson e libdeflate. Os três bancos da competência ficam em `sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 8 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
 
 ```sh
-src=sqlite/2026-12
-dest=exports/autocomplete-assets-2026-12
-g++ -O3 -std=c++20 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3 -ldeflate -lyyjson -o /tmp/build-autocomplete
-/tmp/build-autocomplete "$src" "$dest"
-cp "$dest/cnpj-autocomplete-codes.ts" lib/
-bun build --minify --target=browser lib/cnpj-autocomplete.ts --outfile="$dest/cnpj-autocomplete.js"
-bun test tests/cnpj-autocomplete.test.ts
-bun lab/autocomplete-assets/check-http.ts "$dest/assets" "$src"
+(cd ../cnpj-client && bun install --frozen-lockfile && bun run build)
+mise run autocomplete:gerar 2026-12
+# Selecione a pasta assets gerada em wrangler.autocomplete.jsonc.
+mise run autocomplete:validar sqlite/2026-12
+mise run deploy --dry-run
+mise run deploy
+# Somente quando o JavaScript mudar
+mise run autocomplete:cdn
 ```
 
-### Publicação e formato
+Os comandos usam as credenciais locais do mise. O Worker autocomplete-v2 contém 20 mil binários em 200 pastas. O Worker cdn serve o módulo. O host original continua exclusivo para clientes C1. Veja o [formato C2](docs/autocomplete-format.md).
 
-Publique somente `$dest/assets` como Workers Static Assets, sem script intermediário. Os 20.000 binários ocupam 200 pastas de 100 arquivos, de `000/00.bin` a `199/99.bin`. O arquivo de configuração `_headers` permite GET entre origens e é interpretado pelo Wrangler. O conjunto é público e cada arquivo contém vários estabelecimentos. Sirva os binários sem remover a camada GZIP interna. O cache padrão do navegador revalida a resposta via ETag. Consulte [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) e [Headers](https://developers.cloudflare.com/workers/static-assets/headers/).
+### Validação C2 de dezembro de 2026
 
-Para atualizar o serviço em `autocomplete.cnpjs.workers.dev`, ajuste o diretório em [wrangler.autocomplete.jsonc](wrangler.autocomplete.jsonc) para a competência validada. Com `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` configurados localmente no mise, execute `mise run deploy`. Para validar sem publicar, use `mise run deploy --dry-run`.
+Os 20.000 arquivos somam 783.680.285 bytes. A média foi 38,27 KiB, o p95 foi 39,51 KiB e o máximo foi 41,09 KiB. Ao migrar, comparamos os códigos numéricos e os demais campos dos 28.951.681 registros com os arquivos C1. O teste HTTP local verificou 600 ativos e 100 inativos contra o SQLite. Para conferir o módulo público após o deploy, rode `bun lab/autocomplete-assets/check-cdn.ts` com a build do CDN em `../cnpj-client/.cdn`. A comparação entre origens pressupõe a mesma competência.
 
-Incorpore o módulo JS na aplicação consumidora. Use uma URL de dados versionada por competência junto com o JS gerado para ela. Os dicionários podem mudar entre meses. O cliente rejeita uma assinatura de dicionário incompatível, mas ela não identifica o mês se as tabelas de códigos forem iguais.
-
-Para um CNPJ com raiz numérica e ordem em base 36, o arquivo é `(raiz + 7919 × (ordem − 1)) mod 20000`. O quociente inteiro da raiz por 20.000 identifica uma das 5.000 posições do bitmap de ordem 0001. As demais ordens têm chaves exatas de cinco bytes. O cabeçalho inclui a versão C1, o número do arquivo, a assinatura do dicionário e as contagens. As colunas armazenam diferenças de datas, indicadores, códigos e comprimentos de strings. O client reconstrói o prefixo da razão social quando corresponde à raiz formatada. Veja os [experimentos de compactação](lab/autocomplete-assets/README.md).
-
-### Validação local de dezembro de 2026
+### Histórico da versão C1 de dezembro de 2026
 
 A primeira geração C1 reutilizou os registros da exportação de dezembro em 256 arquivos. Os 28.951.681 ativos geraram 746.021.394 bytes (711,46 MiB). A média foi de 36,43 KiB, o p95 de 37,63 KiB e o máximo de 39,23 KiB. O JS minificado com os dicionários ocupou 5.172 bytes ou 2.932 bytes com GZIP.
 

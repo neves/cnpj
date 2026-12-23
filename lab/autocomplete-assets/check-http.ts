@@ -1,4 +1,6 @@
-import { criarAutocompleteCnpj } from "../../lib/cnpj-autocomplete";
+const { criarAutocompleteCnpj } = await import(
+  process.env.CNPJ_CLIENT ?? "cnpj-client"
+);
 import { Database } from "bun:sqlite";
 import { strict as assert } from "node:assert";
 const [dir, sql] = Bun.argv.slice(2);
@@ -15,13 +17,16 @@ using server = Bun.serve({
     return new Response(Bun.file(dir + path));
   },
 });
-const lookup = criarAutocompleteCnpj(server.url.href, async (u, i) => {
-  const res = await fetch(u, i);
-  assert.equal(res.status, 200);
-  assert(!i.headers);
-  bytes += Number(res.headers.get("content-length"));
-  return res;
-});
+const lookup = criarAutocompleteCnpj(
+  server.url.href,
+  async (u: string, i: RequestInit) => {
+    const res = await fetch(u, i);
+    assert.equal(res.status, 200);
+    assert(!i.headers);
+    bytes += Number(res.headers.get("content-length"));
+    return res;
+  },
+);
 using db = new Database(sql + "/estabelecimentos.sqlite", { readonly: true });
 for (const t of ["empresas", "simples"]) {
   db.run("ATTACH ? AS " + t, [sql + "/" + t + ".sqlite"]);
