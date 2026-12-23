@@ -9,4 +9,4 @@ bin=$(mktemp tmp/autocomplete.XXXXXX)
 trap 'rm -f "$bin"' EXIT
 g++ -O3 -std=c++20 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3 -ldeflate -lyyjson -lpcre2-8 -o "$bin"
 "$bin" "sqlite/$1" "exports/autocomplete-v5-$1"
-bash lib/export-cnae.sh "sqlite/$1" "exports/autocomplete-v5-$1/assets"
+bash lib/export-autocomplete-dictionaries.sh "sqlite/$1" "exports/autocomplete-v5-$1/assets"

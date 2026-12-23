@@ -53,3 +53,5 @@ O Worker autocomplete publica 19.900 binários, client.js e a [demonstração na
 C5 é incompatível com C3. Valide o módulo junto com os dados antes de publicar. Clientes antigos e páginas já abertas precisam atualizar o módulo para consultar C5.
 
 A geração exporta todos os registros de `cnaes.sqlite` da competência para [cnae.json](https://autocomplete.cnpjs.workers.dev/cnae.json). Cada chave é um código de sete dígitos, incluindo zeros à esquerda, e o valor é a descrição. A demonstração carrega esse dicionário uma vez por página e mantém o código visível se a descrição estiver indisponível.
+
+O arquivo [natureza.json](https://autocomplete.cnpjs.workers.dev/natureza.json) vem de `naturezas.sqlite` da mesma competência. As chaves têm quatro dígitos, incluindo `0000` para natureza não informada. A demonstração usa o campo `natureza_juridica` para consultar a descrição.
