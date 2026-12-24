@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  assert.equal(files.length, 209);
+  assert.equal(files.length, 10);
   assert(readFileSync(resolve(dir, "favicon.ico")).equals(readFileSync("../cnpj-client/site/favicon.ico")));
   for (const [file, pattern] of [
     ["cnae.json", /^\d{7}$/],
@@ -39,31 +39,41 @@ export function validate(dir: string) {
       "Access-Control-Allow-Origin: *",
     ),
   );
-  let records = 0;
-  for (let g = 0; g < 199; g++) {
+}
+
+export function validateData(dir: string, inactive: boolean) {
+  assert.equal(readdirSync(dir).length, 201);
+  assert(readFileSync(resolve(dir, "_headers"), "utf8").includes("Access-Control-Allow-Origin: *"));
+  let records = 0, min = Infinity, max = 0, bytes = 0;
+  const format = inactive ? "C6" : "C5";
+  for (let g = 0; g < 200; g++) {
     const folder = resolve(dir, String(g).padStart(3, "0"));
     assert.equal(readdirSync(folder).length, 100);
     for (let i = 0; i < 100; i++) {
       const path = resolve(folder, String(i).padStart(2, "0") + ".bin");
-      const b = gunzipSync(readFileSync(path));
+      const gzip = readFileSync(path);
+      bytes += gzip.length;
+      const b = gunzipSync(gzip);
       assert(
-        b.toString("latin1", 0, 2) === "C5" &&
+        b.toString("latin1", 0, 2) === format &&
           b.readUInt16LE(2) === 100 * g + i,
-        "Incompatible C5 asset: " + path,
+        "Incompatible asset: " + path,
       );
       const n = b.readUInt16LE(4), primary = b.readUInt16LE(6);
       records += n;
+      min = Math.min(min, n);
+      max = Math.max(max, n);
       let bits = 0;
-      for (let k = 8; k < 637; k++) {
+      for (let k = 8; k < 633; k++) {
         for (let v = b[k]; v; v &= v - 1) bits++;
       }
       assert.equal(bits, primary, path);
-      assert.equal(b[636] & 0xfc, 0, path);
-      const start = 637 + 5 * (n - primary);
-      let end = start + 13 * n;
-      assert(primary <= n && primary <= 5026 && end <= b.length, path);
+      const start = 633 + 5 * (n - primary);
+      let end = start + (inactive ? 16 : 13) * n;
+      assert(primary <= n && primary <= 5000 && end <= b.length, path);
       for (let row = 0; row < n; row++) {
         const col = (k: number) => b[start + k * n + row];
+        if (inactive) assert(col(13) < 66, path);
         const flags = col(12), mail = col(11);
         assert((col(2) & 7) <= 4 && mail < 128 && (flags & 31) < 10, path);
         assert((mail && !(mail & 64)) || !(flags & 31), path);
@@ -74,12 +84,13 @@ export function validate(dir: string) {
       assert.equal(end, b.length, path);
     }
   }
-  console.log(`19,900 C5 assets verified, ${records} records`);
+  console.log({format, files: 20000, records, min, max, bytes});
 }
 if (import.meta.main) {
-  const config = JSON.parse(
-    readFileSync("wrangler.autocomplete.jsonc", "utf8"),
-  );
-  assert.equal(config.name, "autocomplete");
-  validate(resolve(config.assets.directory));
+  const name = Bun.argv[2] ?? "autocomplete";
+  assert(["autocomplete", "ativos", "inativos"].includes(name));
+  const config = JSON.parse(readFileSync("wrangler." + name + ".jsonc", "utf8"));
+  assert.equal(config.name, name);
+  if (name === "autocomplete") validate(config.assets.directory);
+  else validateData(config.assets.directory, name === "inativos");
 }

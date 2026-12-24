@@ -4,5 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 bash lib/prepare-autocomplete.sh
-dir=$(bun -e 'console.log(JSON.parse(await Bun.file("wrangler.autocomplete.jsonc").text()).assets.directory)')
-exec bun lab/autocomplete-assets/check-http.ts "$dir" "$1"
+for base in ativos inativos; do
+  bun lib/check-autocomplete-assets.ts "$base"
+  dir=$(bun -e 'console.log(JSON.parse(await Bun.file(Bun.argv[1]).text()).assets.directory)' "wrangler.$base.jsonc")
+  bun lab/autocomplete-assets/check-http.ts "$dir" "$1"
+done

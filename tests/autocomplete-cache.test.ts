@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { pathFor, stats, warm } from "../lib/warm-autocomplete";
 
-test("19.900 caminhos únicos no layout C5", () => {
-  const paths = Array.from({ length: 19900 }, (_, i) => pathFor(i));
-  expect(new Set(paths).size).toBe(19900);
+test("20.000 caminhos únicos no layout C5", () => {
+  const paths = Array.from({ length: 20000 }, (_, i) => pathFor(i));
+  expect(new Set(paths).size).toBe(20000);
   expect(paths[0]).toBe("/000/00.bin");
   expect(paths[100]).toBe("/001/00.bin");
-  expect(paths.at(-1)).toBe("/198/99.bin");
+  expect(paths.at(-1)).toBe("/199/99.bin");
 });
 
 test("percentis por posto mais próximo", () => {

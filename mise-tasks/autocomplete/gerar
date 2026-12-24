@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Gera os assets C5"
+#MISE description="Gera os assets da interface, ativos e inativos"
 #USAGE arg "<mes>" help="Competência YYYY-MM"
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
@@ -8,6 +8,10 @@ mkdir -p tmp exports
 bin=$(mktemp tmp/autocomplete.XXXXXX)
 trap 'rm -f "$bin"' EXIT
 g++ -O3 -std=c++20 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3 -ldeflate -lyyjson -lpcre2-8 -o "$bin"
-"$bin" "sqlite/$1" "exports/autocomplete-v5-$1"
-bash lib/export-autocomplete-dictionaries.sh "sqlite/$1" "exports/autocomplete-v5-$1/assets"
-touch "exports/autocomplete-v5-$1/.warm-pending"
+"$bin" "sqlite/$1" "exports/ativos-$1"
+"$bin" --inativos "sqlite/$1" "exports/inativos-$1"
+site="exports/autocomplete-$1/assets"
+mkdir -p "$site"
+bash lib/export-autocomplete-dictionaries.sh "sqlite/$1" "$site"
+cp "exports/ativos-$1/assets/_headers" "$site/"
+touch "exports/ativos-$1/.warm-pending" "exports/inativos-$1/.warm-pending"

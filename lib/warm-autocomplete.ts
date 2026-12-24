@@ -1,7 +1,6 @@
 import { appendFileSync } from "node:fs";
 
-const base = "https://autocomplete.cnpjs.workers.dev";
-const total = 19900;
+const total = 20000;
 
 export function stats(times: number[]) {
   const sorted = [...times].sort((a, b) => a - b);
@@ -17,14 +16,16 @@ export function pathFor(i: number) {
     "/" + String(i % 100).padStart(2, "0") + ".bin";
 }
 
-export async function warm(parallel: number, country?: string, count = total) {
+export async function warm(parallel: number, country?: string, count = total, target = "ativos") {
+  if (!["ativos","inativos"].includes(target)) throw Error("Base inválida");
+  const base = "https://" + target + ".cnpjs.workers.dev";
   if (!Number.isInteger(parallel) || parallel < 1 || parallel > 64)
     throw Error("Concorrência deve ser um inteiro entre 1 e 64");
   const trace = await fetch(base + "/cdn-cgi/trace", { signal: AbortSignal.timeout(15000) });
   const text = await trace.text();
   const loc = text.match(/^loc=(\w+)/m)?.[1];
   const colo = text.match(/^colo=(\w+)/m)?.[1];
-  const origin = `loc=${loc} colo=${colo} concurrency=${parallel}`;
+  const origin = `base=${target} loc=${loc} colo=${colo} concurrency=${parallel}`;
   console.log(origin);
   if (!trace.ok || !loc || (country && country !== loc))
     throw Error("País de saída não confirmado: " + country);
@@ -75,4 +76,4 @@ export async function warm(parallel: number, country?: string, count = total) {
   if (failures) throw Error(failures + " arquivos com falha");
 }
 
-if (import.meta.main) await warm(Number(Bun.argv[2] ?? 1), Bun.argv[3]);
+if (import.meta.main) await warm(Number(Bun.argv[2] ?? 1), Bun.argv[3], total, Bun.argv[4]);

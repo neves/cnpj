@@ -1,17 +1,31 @@
 #!/usr/bin/env bash
 #MISE description="Publica os assets do autocomplete no Cloudflare Workers"
 #MISE alias="deploy"
+#USAGE flag "--base <nome>" default="autocomplete" help="autocomplete, ativos ou inativos"
 #USAGE flag "--dry-run" help="Valida os assets sem publicar"
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
-if (( $# > 1 )) || [[ $# == 1 && $1 != --dry-run ]]; then exit 2; fi
-bash lib/prepare-autocomplete.sh
-bunx wrangler deploy --config wrangler.autocomplete.jsonc --no-autoconfig "$@"
-if [[ ${1:-} != --dry-run ]]; then
-  assets=$(bun -e 'console.log(JSON.parse(await Bun.file("wrangler.autocomplete.jsonc").text()).assets.directory)')
+name=autocomplete
+args=()
+while (( $# )); do
+  case "$1" in
+    --base) name=$2; shift 2 ;;
+    --dry-run) args+=(--dry-run); shift ;;
+    *) exit 2 ;;
+  esac
+done
+case "$name" in
+  autocomplete) bash lib/prepare-autocomplete.sh ;;
+  ativos|inativos) bun lib/check-autocomplete-assets.ts "$name" ;;
+  *) exit 2 ;;
+esac
+config="wrangler.$name.jsonc"
+bunx wrangler deploy --config "$config" --no-autoconfig "${args[@]}"
+if [[ $name != autocomplete && ${#args[@]} == 0 ]]; then
+  assets=$(bun -e 'console.log(JSON.parse(await Bun.file(Bun.argv[1]).text()).assets.directory)' "$config")
   pending="$(dirname "$assets")/.warm-pending"
   if [[ -f $pending ]]; then
-    gh workflow run autocomplete-cache.yml --repo neves/cnpj --ref main -f concurrency=1
+    gh workflow run autocomplete-cache.yml --repo neves/cnpj --ref main -f concurrency=1 -f base="$name"
     rm "$pending"
   fi
 fi

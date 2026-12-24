@@ -25,9 +25,9 @@ O comando compara o mês informado com o anterior e salva o resultado em `sqlite
 
 Consulte o [guia de uso](docs/guia.md) para importar ZIPs locais, consultar históricos e publicar bases.
 
-## Autocomplete de CNPJs ativos com Workers Static Assets
+## Autocomplete de CNPJs com Workers Static Assets
 
-O [cnpj-client](https://github.com/neves/cnpj-client) usa um GET por consulta e reconstrói localmente os contatos com uma lista fixa de dez domínios de e-mail.
+O [cnpj-client](https://github.com/neves/cnpj-client) usa um GET por base consultada e reconstrói localmente os contatos com uma lista fixa de dez domínios de e-mail.
 
 ```js
 import { criarClienteCnpj } from "https://autocomplete.cnpjs.workers.dev/client.js";
@@ -37,20 +37,21 @@ const dados = await buscarCnpj("00.000.000/0001-91");
 
 ### Gerar, validar e publicar
 
-Use C++20, OpenMP, SQLite com JSON, yyjson, PCRE2 de 8 bits e libdeflate. Os três bancos da competência ficam em `sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 8 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
+Use C++20, OpenMP, SQLite com JSON, yyjson, PCRE2 de 8 bits e libdeflate. Os bancos da competência ficam em `sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 16 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
 
 ```sh
 (cd ../cnpj-client && bun install --frozen-lockfile && bun run build)
 mise run autocomplete:gerar 2026-12
-# Selecione a pasta assets gerada em wrangler.autocomplete.jsonc.
+# Ajuste as competências em wrangler.{ativos,inativos,autocomplete}.jsonc.
 mise run autocomplete:validar sqlite/2026-12
-mise run deploy --dry-run
+mise run deploy --base ativos
+mise run deploy --base inativos
 mise run deploy
 ```
 
-Os comandos usam as credenciais locais do mise. O Worker autocomplete publica 19.900 binários em 199 pastas e o módulo client.js, totalizando 19.901 assets. Veja o [formato C5](docs/autocomplete-format.md). Após o deploy, rode `bun lab/autocomplete-assets/check-cdn.ts` para conferir o módulo público e testar consultas.
+O deploy padrão publica apenas a interface, o cliente e os dicionários. Cada base usa um Worker próprio com 20.000 binários e pode ser publicada separadamente. Acrescente `--dry-run` para simular. Veja os [formatos C5 e C6](docs/autocomplete-format.md). Após o deploy, rode `bun lab/autocomplete-assets/check-cdn.ts`.
 
-### Validação local C5 de dezembro de 2026
+### Histórico C5 com 19.900 partes (cliente 0.0.3)
 
 Os 19.900 binários somam 1.144.243.828 bytes para 28.951.681 estabelecimentos ativos. A média foi 56,15 KiB, o p95 foi 57,87 KiB e o máximo foi 60,32 KiB. O módulo minificado ocupa 2.705 bytes ou 1.589 bytes com GZIP. Foram conferidas 701 consultas HTTP contra o SQLite, incluindo uma ordem alfanumérica e 100 inativos.
 

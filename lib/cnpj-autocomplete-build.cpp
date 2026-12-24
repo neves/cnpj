@@ -65,19 +65,24 @@ struct Cursor {
   }
 };
 
-constexpr int shards = 199;
+constexpr int shards = 200;
+bool inactive = false;
+// Pares situação/motivo em ordem imutável, compartilhada com o cliente.
+constexpr string_view pairs = "011601700111013401120374032103180382031703720380036103150340033803410339033603440350035103490362034203460348035203530347034504630432041504640436048104130414080108710867087308540875080208370809080508150806086608040810080708310803083308080828083408390838081608930811";
 int asset(int root, int order) {
   return (root + 7919LL * (order - 1)) % (shards * 100);
 }
 int orderOf(const string &id) { return stoi(id.substr(8, 4), nullptr, 36); }
 void extract(fs::path src, fs::path tmp) {
   Cursor e(src / "estabelecimentos.sqlite",
-           R"(SELECT cnpj_basico,cnpj_ordem,cnpj_dv,
+           string(R"(SELECT cnpj_basico,cnpj_ordem,cnpj_dv,
  json_array(CASE WHEN data_inicio_atividade>0 THEN printf('%08d',data_inicio_atividade) END,
  CAST(identificador_matriz_filial AS TEXT),printf('%07d',cnae_fiscal_principal),nullif(nome_fantasia,''),
  nullif(CAST(cep AS TEXT),''),nullif(CAST(numero AS TEXT),''),nullif(complemento,''),CAST(ddd_1 AS TEXT),CAST(telefone_1 AS TEXT),
- CAST(ddd_2 AS TEXT),CAST(telefone_2 AS TEXT),correio_eletronico)
- FROM estabelecimentos WHERE situacao_cadastral='02' ORDER BY cnpj_basico,cnpj_ordem,cnpj_dv)");
+ CAST(ddd_2 AS TEXT),CAST(telefone_2 AS TEXT),correio_eletronico),
+ printf('%s%02d',situacao_cadastral,motivo_situacao_cadastral),data_situacao_cadastral
+ FROM estabelecimentos WHERE situacao_cadastral )") + (inactive ? "IS NOT '02'" : "= '02'") +
+ " ORDER BY cnpj_basico,cnpj_ordem,cnpj_dv");
   Cursor c(
       src / "empresas.sqlite",
       R"(SELECT cnpj_basico,json_array(razao_social,printf('%02d',porte_empresa),printf('%04d',natureza_juridica)) FROM empresas ORDER BY cnpj_basico)");
@@ -111,16 +116,17 @@ void extract(fs::path src, fs::path tmp) {
                   "," +
                   (found ? to_string(s.num(1)) + "," + to_string(s.num(2))
                          : "null,null") +
-                  "]";
+                  (inactive ? ",\"" + e.str(4) + "\"," +
+                    (e.num(5) ? "\"" + e.str(5) + "\"" : "null") : "") + "]";
 
     files[asset(id, orderOf(k)) / 100] << line << '\n';
     if (++count % 2000000 == 0)
-      cerr << count << " active rows\n";
+      cerr << count << " rows\n";
   }
-  require(count > 0, "No active records");
+  require(count > 0, "No records");
   for (auto &f : files)
     f.close();
-  cerr << count << " active, " << absent << " missing Simples\n";
+  cerr << count << " rows, " << absent << " missing Simples\n";
 }
 
 struct Row {
@@ -146,22 +152,22 @@ template <class F> void scan(fs::path path, F apply) {
   while (getline(in, line)) {
     unique_ptr<yyjson_doc, decltype(&yyjson_doc_free)> doc(
         yyjson_read(line.data(), line.size(), 0), yyjson_doc_free);
-    require(doc && yyjson_arr_size(yyjson_doc_get_root(doc.get())) == 18,
+    require(doc && yyjson_arr_size(yyjson_doc_get_root(doc.get())) == (inactive ? 20 : 18),
             "Bad row");
     apply(Row{yyjson_doc_get_root(doc.get())});
   }
   require(in.eof(), "Read failed");
 }
 struct Record {
-  int q, o, date, flags, nature, cnae, contacts, emailLength;
+  int status, changed, q, o, date, flags, nature, cnae, contacts, emailLength;
   array<string, 8> values;
   auto key() const { return tuple{o != 1, q, o}; }
 };
-int dateOf(Row r) {
+int dateOf(Row r, int field = 4) {
   using namespace chrono;
-  if (yyjson_is_null(r.get(4)))
+  if (yyjson_is_null(r.get(field)))
     return 65535;
-  string s = r.str(4);
+  string s = r.str(field);
   require(s.size() == 8 && s.find_first_not_of("0123456789") == string::npos,
           "Invalid date");
   int v = stoi(s);
@@ -252,6 +258,14 @@ Record convert(Row r, int group, int &slot) {
   a.q = root / (shards * 100);
   a.o = o;
   a.date = dateOf(r);
+  if (inactive) {
+    auto pair = r.str(18);
+    size_t pos = 0;
+    while (pos < pairs.size() && pairs.substr(pos, 4) != pair) pos += 4;
+    require(pos < pairs.size(), "Unknown situation/motive " + pair);
+    a.status = pos / 4;
+    a.changed = dateOf(r, 19);
+  }
   auto number = [&](int field, size_t width) {
     const auto code = r.str(field);
     require(code.size() == width &&
@@ -280,6 +294,7 @@ Record convert(Row r, int group, int &slot) {
     v = r.str(field);
     if (field == 8) {
       v.erase(0, v.find_first_not_of(' '));
+      if (inactive && (v.size() > 8 || v.find_first_not_of("0123456789") != string::npos)) v.clear();
       require(v.size() <= 8 &&
                   v.find_first_not_of("0123456789") == string::npos,
               "Invalid CEP");
@@ -316,6 +331,7 @@ Record convert(Row r, int group, int &slot) {
       a.contacts = it - begin(domains);
       email.resize(at);
     }
+    if (inactive && email.size() >= 64) { email.clear(); a.contacts = a.emailLength = 0; }
     require(email.size() < 64, "Email too long");
     a.emailLength += email.size();
   }
@@ -341,7 +357,7 @@ string encode(vector<Record> &rows, int file) {
   int n = rows.size(), main = count_if(rows.begin(), rows.end(),
                                        [](auto &r) { return r.o == 1; });
   require(n < 65536, "Too many rows");
-  string b = "C5";
+  string b = inactive ? "C6" : "C5";
   auto put = [&](uint64_t v, int len) {
     while (len--) {
       b += char(v);
@@ -352,7 +368,7 @@ string encode(vector<Record> &rows, int file) {
 
   put(n, 2);
   put(main, 2);
-  b.resize(8 + 629);
+  b.resize(8 + 625);
   for (int i = 0; i < n; i++) {
     auto &r = rows[i];
     require(!i || r.key() != rows[i - 1].key(), "Duplicate key");
@@ -362,7 +378,7 @@ string encode(vector<Record> &rows, int file) {
       put((uint64_t(r.q) << 21) + r.o, 5);
   }
   auto start = b.size();
-  b.resize(start + 13 * n);
+  b.resize(start + (inactive ? 16 : 13) * n);
   int last = 0;
   for (int i = 0; i < n; i++) {
     auto &r = rows[i];
@@ -375,6 +391,11 @@ string encode(vector<Record> &rows, int file) {
           int(v[0].size()), int(v[1].size()), int(v[3].size()),
           int(v[4].size()), r.emailLength, r.contacts})
       b[start + n * (k++) + i] = char(x);
+    if (inactive) {
+      b[start + n * 13 + i] = char(r.status);
+      b[start + n * 14 + i] = char(r.changed);
+      b[start + n * 15 + i] = char(r.changed >> 8);
+    }
   }
   for (int k = 0; k < 8; k++)
     for (auto &r : rows)
@@ -434,9 +455,10 @@ void pack(fs::path src, fs::path dest) {
   cout << total << " rows " << bytes << " bytes\n";
 }
 int main(int argc, char **argv) {
+  if (argc >= 2 && string(argv[1]) == "--inativos") { inactive = true; --argc; ++argv; }
   bool staged = argc == 4 && string(argv[1]) == "--staged";
   if (argc != 3 && !staged) {
-    cerr << "build-autocomplete [--staged] <source> <new output>\n";
+    cerr << "build-autocomplete [--inativos] [--staged] <source> <new output>\n";
     return 2;
   }
   fs::path src = argv[argc - 2], dest = argv[argc - 1],
