@@ -3,6 +3,7 @@ import { readdirSync } from "node:fs";
 import { symlink, cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { snapshotStamp } from "../lib/core/month.ts";
 import { Database } from "bun:sqlite";
 
 const root = join(import.meta.dir, "..");
@@ -62,7 +63,12 @@ printf 'Publicando %s\n' "$1"
           join(work, "data.csv"),
           (
             [...Array(width)]
-              .map((_, i) => (i === 0 ? "01" : i === 1 ? month : ""))
+              .map((_, i) => {
+                if (i === 0) return "01";
+                if (category === "Estabelecimentos0")
+                  return i === 1 ? "0001" : i === 2 ? month.slice(-2) : "";
+                return i === 1 ? month : "";
+              })
               .join(";") + "\n"
           ).repeat(
             category === "Estabelecimentos0" && month === "2024-01" ? 2 : 1,
@@ -313,6 +319,21 @@ printf 'Publicando %s\n' "$1"
     expect(good.exitCode).toBe(0);
     expect(good.stdout.toString().match(/quick_check:/g)).toHaveLength(11);
     expect(good.stdout.toString()).not.toContain("diff.sqlite");
+    // A legacy receipt must not bypass the new check on a resumed build.
+    const currentReceipt = Bun.file(join(state, "2024-01.validated.json"));
+    const saved = await currentReceipt.json();
+    expect(saved.order0001).toBe(true);
+    {
+      using db = new Database(join(dir, "estabelecimentos.sqlite"));
+      db.exec("UPDATE estabelecimentos SET cnpj_ordem = 2");
+    }
+    await Bun.write(currentReceipt, JSON.stringify({
+      database: await snapshotStamp(dir), zips: {},
+    }));
+    const missing = await runMonth();
+    expect(missing.exitCode).not.toBe(0);
+    expect(missing.stderr).toContain("sem estabelecimento de ordem 0001");
+    expect(missing.stdout).not.toContain("Publicando");
     // Offset 36 in the SQLite header stores the number of free pages.
     const companies = join(dir, "empresas.sqlite");
     const bytes = Buffer.from(await Bun.file(companies).bytes());

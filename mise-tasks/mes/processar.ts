@@ -6,7 +6,7 @@
 import { startTask, phase, childUsage, event } from "../../lib/core/log.ts";
 import { checkZips, goodZip } from "../../lib/release/archive.ts";
 import { indexedRowCount } from "../../lib/core/hash.ts";
-import { quickCheck } from "../../lib/core/snapshot.ts";
+import { openSnapshot, quickCheck } from "../../lib/core/snapshot.ts";
 import {
   type ValidationReceipt,
   type DiffReceipt,
@@ -196,6 +196,20 @@ async function prepare(month: string, baseline = false) {
   Bun.env.CNPJ_MONTH = month;
   const dir = database(month),
     receipt = join(stateDir, `${month}.validated.json`);
+  async function validateRoots(result: ValidationReceipt) {
+    using db = await openSnapshot(dir, ["empresas", "estabelecimentos"]);
+    const sql = await Bun.file(join(root, "lib/core/missing-order.sql")).text();
+    const missing = db.query<{ cnpj_basico: number }, []>(sql).get();
+    if (missing) {
+      const root = String(missing.cnpj_basico).padStart(8, "0");
+      const message = `${month}: raiz ${root} sem estabelecimento de ordem 0001`;
+      // The archived December 2024 snapshot intentionally lacks partition 3.
+      if (month !== "2024-12") throw new Error(message);
+      console.warn(message + " (partição 3 ausente em 2024-12)");
+      delete result.order0001;
+    } else result.order0001 = true;
+    await saveJson(receipt, result);
+  }
   const importing = join(stateDir, `${month}.importing`);
   // Interrupted imports may have a premature receipt from an older transformer.
   const interrupted = await Bun.file(importing).exists();
@@ -219,6 +233,7 @@ async function prepare(month: string, baseline = false) {
       .query("SELECT 1 FROM _cnpj_transform WHERE version=8")
       .get();
     if (transformed) {
+      if (!verified.order0001) await validateRoots(verified);
       event("snapshot.reuse", { baseline });
       return verified;
     }
@@ -226,7 +241,7 @@ async function prepare(month: string, baseline = false) {
     using updated = open(join(dir, "_cnpj_import.sqlite"));
     await checkBaselineCounts(dir, totals(updated));
     verified.database = await snapshotStamp(dir);
-    await saveJson(receipt, verified);
+    await validateRoots(verified);
     return verified;
   }
   const inventory = await release(month);
@@ -251,7 +266,7 @@ async function prepare(month: string, baseline = false) {
       using checked = open(join(dir, "_cnpj_import.sqlite"));
       await checkBaselineCounts(dir, totals(checked));
       const done = { database: await snapshotStamp(dir), zips: {} };
-      await saveJson(receipt, done);
+      await validateRoots(done);
       return done;
     }
   }
@@ -288,7 +303,7 @@ async function prepare(month: string, baseline = false) {
           ),
         ),
   };
-  await saveJson(receipt, out);
+  await validateRoots(out);
   await rm(importing, { force: true });
   return out;
 }

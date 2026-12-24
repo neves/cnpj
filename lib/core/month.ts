@@ -4,7 +4,7 @@ import { layouts } from "./layout.ts";
 import { manifest } from "./snapshot.ts";
 
 type FileStamps = Record<string, number[]>;
-export type ValidationReceipt = { database: FileStamps; zips: FileStamps };
+export type ValidationReceipt = { database: FileStamps; zips: FileStamps; order0001?: true };
 export type DiffReceipt = { sources: FileStamps[]; diff: number[] };
 
 export async function readJson<T>(path: string): Promise<T | null> {

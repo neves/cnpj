@@ -15,6 +15,36 @@ release_json() {
   gh release view "$tag" -R "$repo" --json databaseId,isDraft,body,assets,url
 }
 
+check_monthly_roots() (
+  set -euo pipefail
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  # Stream the draft assets in part order, without keeping compressed copies.
+  for table in empresas estabelecimentos; do
+    while read -r name; do
+      id=$(jq -er --arg name "$name" '.[] | select(.name == $name) | .id' <<< "$assets")
+      gh api -H "Accept: application/octet-stream" "repos/$repo/releases/assets/$id" || exit 1
+    done < <(table_assets "$table") | zstd -dc > "$work/$table.sqlite"
+  done
+  python3 - "$work" "$month" "$(dirname "$0")/../lib/core/missing-order.sql" <<'PYTHON'
+import sqlite3
+import sys
+from pathlib import Path
+
+folder, month, sql = sys.argv[1:]
+db = sqlite3.connect(":memory:", uri=True)
+for table in ("empresas", "estabelecimentos"):
+    uri = (Path(folder) / (table + ".sqlite")).as_uri() + "?mode=ro"
+    db.execute(f"ATTACH DATABASE ? AS {table}", (uri,))
+missing = db.execute(Path(sql).read_text()).fetchone()
+if missing:
+    message = f"{month}: raiz {missing[0]:08} sem estabelecimento de ordem 0001"
+    if month != "2024-12":
+        sys.exit(message)
+    print(message + " (partição 3 ausente em 2024-12)", file=sys.stderr)
+PYTHON
+)
+
 case "${1:-}" in
   preparar)
     if ! release=$(release_json 2>&1); then
@@ -58,6 +88,7 @@ case "${1:-}" in
     fi
     step "Conferir os anexos do mês" require_assets "$assets" "${required[@]}"
     if jq -e .isDraft <<< "$release" > /dev/null; then
+      check_monthly_roots
       step "Publicar release $tag" gh release edit "$tag" -R "$repo" --draft=false --latest=false
       release=$(release_json)
     fi
