@@ -1,0 +1,15 @@
+#pragma once
+#include "format.hpp"
+// Conversão na geração apenas. O leitor recebe situação * 100 + motivo.
+constexpr string_view pairs =
+    "01160170011101340112037403210318038203170372038003610315034003380341033903"
+    "36034403500351034903620342034603480352035303470345046304320415046404360481"
+    "04130414080108710867087308540875080208370809080508150806086608040810080708"
+    "310803083308080828083408390838081608930811";
+U numericStatus(U id) {
+  assert(id && id * 4 <= pairs.size());
+  U v = 0;
+  for (char c : pairs.substr((id - 1) * 4, 4))
+    v = 10 * v + c - '0';
+  return v;
+}
