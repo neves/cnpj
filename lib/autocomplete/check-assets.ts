@@ -6,7 +6,11 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  assert.equal(files.length, 10);
+  const modules = ["autocomplete", "existencia", "resumo", "validacao", "2026-12"];
+  assert.equal(files.length, 10 + modules.length);
+  for (const name of modules) {
+    assert.deepEqual(readFileSync(resolve(dir, name + ".js")), readFileSync("../cnpj-client/dist/" + name + ".js"), name);
+  }
   assert(readFileSync(resolve(dir, "favicon.ico")).equals(readFileSync("../cnpj-client/site/favicon.ico")));
   for (const [file, pattern] of [
     ["cnae.json", /^\d{7}$/],

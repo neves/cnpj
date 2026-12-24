@@ -1,5 +1,7 @@
 # Consulta por intervalo com CEP e telefones
 
+Veja o [objeto gerado e o cliente HTTP de dezembro de 2026](PAGINAS.md) para os resultados finais dos experimentos abaixo.
+
 Veja a [retomada do experimento completo](RETOMADA.md) para reproduzir a última versão, verificar os arquivos locais e consultar as pendências.
 
 Experimento local de dezembro de 2026. Reproduza na raiz com os 40 mil arquivos C5/C6. Use Linux little-endian, inteiros unsigned de 32 bits e asserções habilitadas. Os programas sobrescrevem os resultados temporários. Reserve 5 GB de disco e 5 GB de RAM.
@@ -227,3 +229,116 @@ Após recompilar status.cpp como acima, execute `tmp/range-cep/status --details`
 Em dezembro de 2026, leia status-details.bin com 444.000 blocos de 966 bytes para ordem 0001 e 42.500 blocos de 1.016 bytes para demais ordens a partir do byte 428.904.000. Use as mesmas fórmulas da variante anterior com os novos números de blocos e comprimentos. O quociente das demais ordens continua com 12 bits.
 
 A tabela adicional tem contagem em 10 bits. Cada entrada contém comprimento Huffman em 5 bits, situação × 100 + motivo em 10 bits e indicador de data embutida em 1 bit. Quando ligado, seguem 16 bits de data. Os valores 0 e 1 representam ausência e ativa. Ordene por comprimento e depois por posição original para atribuir códigos canônicos. Os 64 trios mais frequentes têm data embutida. Para as demais inativas, leia 13 bits. Valores abaixo de 8064 contam dias desde 15/11/2004. Para os demais, subtraia 8064, multiplique por 512 e adicione os 9 bits seguintes para obter a data original em dias desde 23/10/1891, com 65535 para ausência.
+
+## Leitor JavaScript e redução das tabelas de dezembro de 2026
+
+Execute na raiz com Node 26 e Bun 1.4.5. O estudo usa somente o objeto e as
+duas tabelas identificados em [RETOMADA.md](RETOMADA.md).
+
+```sh
+sha256sum -c lab/range-cep/dezembro-2026.sha256
+node lab/range-cep/simplify.mjs
+bash lab/range-cep/reader-size.sh
+```
+
+O leitor percorreu os 486.500 blocos originais, conferiu o preenchimento com
+zeros e contou 74.791.846 registros, 28.951.681 ativos e uma ordem alfanumérica.
+Não houve comparação campo a campo com os arquivos da Receita. O leitor devolve
+os campos numéricos internos. A consulta HTTP, os DVs e a formatação ficam fora
+desta medição.
+
+Para cada variante, o simulador recalcula o comprimento de cada registro e
+redistribui os registros em uma grade de quantidades de blocos. Multiplica a
+largura máxima arredondada para bytes pelo número de blocos de cada parte.
+Descarta larguras acima de 1.024 bytes. Os objetos alternativos são projeções
+para esta competência. As tabelas foram serializadas e lidas em memória.
+O JS inclui o leitor minificado de 1.336 bytes, as duas tabelas em Base64 e
+sua conversão para bytes. A coluna gzip usa nível 9. Todos os tamanhos em bytes.
+
+| Centros de abertura | CNAEs frequentes | Objeto | Tabelas | JS | JS gzip |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 500 | 644 | 472.084.000 | 3.465 | 6.073 | 4.497 |
+| 500 | 256 | 482.868.000 | 2.685 | 5.033 | 3.703 |
+| 50 | 384 | 496.608.000 | 2.061 | 4.201 | 3.046 |
+| 50 | 256 | 498.852.000 | 1.785 | 3.833 | 2.763 |
+| 50 | 192 | 513.450.000 | 1.644 | 3.645 | 2.614 |
+| 0 | 644 | 517.500.000 | 2.464 | 4.741 | 3.456 |
+
+A variante de 50 centros conserva o sexto centro de cada grupo de dez.
+A ordem 0001 usa a diferença em oito bits de −127 a 127, com 255 seguido
+da data de 16 bits para qualquer exceção. O Huffman dos CNAEs inclui escape
+seguido do valor original de 24 bits. As demais tabelas ficam iguais.
+Com 256 CNAEs, a projeção usa 444.000 blocos de 1.022 bytes e 52.000
+de 867 bytes, com quociente da raiz de 11 bits nas filiais. O endereço
+continua determinístico e permite uma requisição por consulta.
+
+Sem centros, todas as aberturas usam a data direta das filiais. Especializar
+o leitor para esse caso economiza 86 bytes minificados no código isolado,
+mas o objeto excede 512.000.000 bytes na grade testada. A variante de 50
+centros e 256 CNAEs deixa 13.148.000 bytes no objeto e 309 bytes até 3 KiB
+com gzip. Antes de publicar, é preciso gerar o objeto, validar a leitura de
+todos os campos e medir o cliente completo.
+
+## Páginas de 512 bytes com leitura de duas páginas
+
+A simulação de dezembro usa 50 centros de abertura e compara dois limites
+para a tabela de CNAEs. Os demais valores de CNAE usam o escape de 24 bits.
+Todos os tamanhos de objeto abaixo são projeções em bytes.
+
+| CNAEs | Blocos independentes | Páginas de 512 | Passos distintos por parte | Folga com páginas de 512 |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 498.852.000 | 411.009.024 | 408.385.036 | 100.990.976 |
+| 64 | 530.948.750 | 429.953.024 | 426.333.321 | 82.046.976 |
+
+A busca usa de 330.000 a 900.000 grupos de raízes de 2.000 em 2.000 e de
+30.000 a 100.000 grupos de filiais de 250 em 250. A grade mais ampla melhora
+o resultado anterior de 64 CNAEs mesmo sem compartilhar espaço. Os passos
+distintos minimizam o tamanho com páginas de 512 bytes ou mais, ainda com uma
+leitura de 1.024 bytes. O ganho de 3.619.703 bytes com 64 CNAEs exigiria
+passos de 548 e 523 bytes e outro leitor. O protótipo usa 512 para ambos.
+
+### Endereçamento
+
+Cada página começa com dois bytes little-endian que indicam quantos dos
+510 bytes seguintes pertencem ao grupo anterior. O grupo atual começa depois
+desses bytes e pode continuar na página seguinte, pulando o cabeçalho dela.
+O gerador arredonda cada grupo ao byte e rejeita qualquer configuração em
+que o deslocamento mais o tamanho do grupo exceda 1.020 bytes. Cada parte
+termina com uma página extra, incluída nos totais, para completar a última
+leitura. O cliente remove o segundo cabeçalho no próprio corpo da resposta
+e avança pelo deslocamento. A contagem de registros determina o fim do grupo.
+
+| CNAEs | Grupos de raízes N | Grupos de filiais M | Início das filiais | Máximo usado nas duas páginas, raízes / filiais |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 742.000 | 60.750 | 379.904.512 | 980 / 960 |
+| 64 | 776.000 | 63.750 | 397.312.512 | 1.003 / 1.012 |
+
+Para ordem 0001, o início é `512 * (raiz % N)`. Para as demais ordens,
+some ao início das filiais `512 * ((raiz + 7919 * (ordem - 1)) % M)`,
+com ordem em base 36. O quociente da raiz ocupa 11 bits nas filiais.
+Leia até início + 1.023, inclusive. A folga total do objeto não garante
+que uma nova competência caiba nos mesmos grupos. Reavalie os máximos e
+versione os parâmetros junto com o objeto.
+
+### Reprodução
+
+Na raiz, com as entradas de dezembro, Node, Bun e GCC em Linux little-endian,
+execute com as asserções habilitadas. Os arquivos auxiliares ficam em tmp.
+
+```sh
+set -e
+sha256sum -c lab/range-cep/dezembro-2026.sha256
+node lab/range-cep/simplify.mjs --partition
+g++ -O3 -march=native -std=c++20 lab/range-cep/partition.cpp -o tmp/range-cep/partition
+for n in 64 256; do
+  tmp/range-cep/partition "$n"
+  node lab/range-cep/verify-pages.mjs
+done
+bun build lab/range-cep/pages.mjs --minify | wc -c
+```
+
+O teste grava bytes sintéticos com os comprimentos calculados dos grupos,
+depois confere cada grupo usando apenas a janela de duas páginas. O módulo
+de extração ocupa 149 bytes minificado isoladamente. Os números de JS da
+seção anterior ainda não incluem esse módulo. Faltam gerar o objeto com os
+campos reais, comparar os registros e medir o cliente HTTP completo.

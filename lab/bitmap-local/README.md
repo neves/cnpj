@@ -104,3 +104,51 @@ As 1.350.379 ordens ativas estão entre os 3.315.372 registros do arquivo comple
 O pacote Brotli começa pelo tamanho do primeiro fluxo em quatro bytes little-endian. Seguem o índice completo em sequências comprimidas e a máscara comprimida. A máscara sozinha também foi testada com XZ (319.444 bytes), Zstd (328.554) e gzip (336.130). As duas últimas linhas somam os fluxos testados com o mesmo cabeçalho previsto. O modelo usa o tamanho do grupo por raiz, posição, continuidade e histórico de atividade. O último inclui como contexto o bit da ordem 0001 da mesma raiz. Esse bit não determina a atividade das demais ordens. O custo de baixar esse bitmap está excluído.
 
 Para reproduzir, use o diretório de trabalho da seção de filiais, com as duas entradas, os arquivos .runs e .runs.br. Execute filiais-par.py com Python 3. Compile filiais-mask.cpp com g++ -std=c++17 -O3 e execute o binário no mesmo diretório passando o caminho do cnpj-ativas.bitmap da mesma competência. Os modelos experimentais decodificam a máscara e comparam todos os bytes. Para distribuir ambos os índices com Brotli, o download combinado com os dois bitmaps da ordem 0001 soma 10.056.718 bytes. A máscara exige o índice completo correspondente, portanto o arquivo de ativos separado continua menor para quem só precisa das ativas.
+
+## Índice HTTP em arquivo único — dezembro de 2026
+
+Na raiz, execute `bun lab/bitmap-local/indices.ts` com os dois pares de índices em
+`data/exports/cnpj-2026-12`, ou passe o diretório como primeiro argumento.
+O ensaio monta os índices em memória, confere a codificação de cada registro e
+testa consultas nos bundles minificados com respostas HTTP simuladas. A amostra
+percorre um prefixo a cada 97, incluindo a ordem 0001, os extremos de cada grupo
+não vazio e duas chaves de controle. O script reaproveita trechos do cliente de
+produção e precisa ser revisto quando a estrutura de `lib/offline/exists.ts` mudar.
+
+Bun 1.4.5, minificação para navegador e gzip nível 9. Tamanhos em bytes.
+O total por base inclui os 12.500.000 bytes do bitmap.
+
+| Variante | JS | gzip | Todos | Ativos |
+| --- | ---: | ---: | ---: | ---: |
+| Atual, dois arquivos | 994 | 638 | 22.846.120 | 16.951.141 |
+| Único, 24 bits | 940 | 601 | 22.846.120 | 16.951.141 |
+| Único, 32 bits | 900 | 567 | 26.161.492 | 18.301.520 |
+| Único, blocos fixos | 860 | 566 | 33.459.360 | 22.979.680 |
+
+Bytes de resposta para uma consulta de filial existente, com peso igual para
+cada uma das 3.315.372 filiais ou 1.350.379 filiais ativas. Exclui cabeçalhos,
+cache e latência. A ordem 0001 continua usando uma requisição de um byte.
+
+| Variante | Requisições | Média todos | Máximo todos | Média ativos | Máximo ativos |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Atual ou único de 24 bits | 2 | 990 | 30.224 | 926 | 22.523 |
+| Único de 32 bits | 2 | 1.317 | 40.296 | 1.232 | 30.028 |
+| Blocos fixos | 1 | 640 | 640 | 320 | 320 |
+
+As variantes de 24 e 32 bits usam deslocamentos absolutos após o bitmap.
+Um grupo vazio encerra a consulta após oito bytes. Com 32 bits, o cliente usa
+`Uint32Array.includes` em vez de reconstruir cada valor de três bytes.
+
+Nos blocos fixos, a chave numérica de 12 dígitos dividida por 32.749 fornece
+o bloco pelo resto e o valor armazenado pelo quociente inteiro. A combinação
+identifica a chave sem colisões. Cada posição guarda um inteiro de 32 bits
+little-endian ou 0xffffffff quando livre. A maior ocupação foi 147 de 160
+posições na base completa e 69 de 80 na ativa. O protótipo reconhece a base
+ativa pelo sufixo `-ativas.idx`. Uma base futura pode exceder a capacidade.
+O gerador deve recusar esse caso e uma mudança de capacidade exige versionar
+o formato e o cliente juntos.
+
+Para reduzir o JS sem aumentar o tráfego ou o armazenamento, a opção de 24 bits
+é a mais simples de migrar. Para reduzir viagens à rede, vale testar os blocos
+fixos com tráfego real. Todas as variantes novas exigem URLs próprias. O pacote
+offline CNPJBR01 continua usando os pares originais.

@@ -1,5 +1,7 @@
 # Retomada em 24/12/2026
 
+A versão mais recente está em [Páginas compartilhadas](PAGINAS.md). Este documento descreve a referência anterior usada para gerar e validar o novo objeto.
+
 A competência de referência é dezembro de 2026. O último experimento local, `status --details`, reúne 74.791.846 estabelecimentos em um objeto. Nenhum arquivo foi publicado. O cliente JavaScript e a integração HTTP ainda precisam ser implementados. A [descrição do formato](README.md#situação-motivo-e-data-das-inativas) e o [gerador](status.cpp) são as referências para o próximo passo.
 
 ## O que foi validado
