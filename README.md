@@ -136,3 +136,12 @@ O gerador conta e ignora ordens alfanuméricas (`skipped`). O cliente rejeita es
 
 - **0001** — uma requisição de um byte em `cnpj.bitmap`. Para a raiz n, leia o byte na posição inteira de n/8 e teste o bit n % 8, a partir do menos significativo.
 - **0002 a 9999** — os cinco primeiros dígitos selecionam dois deslocamentos consecutivos no diretório de `filiais.bin` (100.001 inteiros de 32 bits, little-endian, em bytes desde o início do arquivo). A primeira requisição lê esses oito bytes. Se os deslocamentos forem iguais, a consulta termina. Caso contrário, a segunda lê o intervalo entre eles, excluindo o limite final. Cada registro contém os sete dígitos restantes em três bytes little-endian, em ordem crescente para consulta local.
+
+### Bitmaps públicos por situação
+
+Execute `bun lib/cnpj-bitmaps.ts exports/cnpj-2026-12` com os índices
+completo e ativo do mesmo mês. Para a ordem 0001, o comando gera
+`ativas.bitmap` e `inativas.bitmap` (presentes menos ativas). O comando também gera
+`ativas-filiais.bin` e `inativas-filiais.bin` para ordens numéricas de 0002 a 9999.
+Publique os quatro no bucket cnpj sem compressão HTTP e invalide as quatro URLs no CDN a cada
+substituição. Preserve os índices originais para o pacote offline.
