@@ -35,6 +35,22 @@ const { buscarCnpj } = criarClienteCnpj();
 const dados = await buscarCnpj("00.000.000/0001-91");
 ```
 
+### Cliente unificado local
+
+O build do projeto vizinho `cnpj-client` oferece validação, autocomplete
+e resumo na mesma API. Cada método carrega seu módulo no primeiro
+uso. Para testar com o [índice de dezembro](lab/range-cep/PAGINAS.md),
+execute na raiz com os projetos lado a lado e os dados locais disponíveis.
+
+```sh
+bash lib/autocomplete/prepare.sh
+node ../cnpj-client/tools/check-imports.mjs
+bun lab/range-cep/check-http.mjs --unified
+```
+
+O teste compara os campos comuns das bases C5/C6 e do resumo em arquivo e
+por HTTP local. A preparação não publica o índice em R2.
+
 ### Gerar, validar e publicar
 
 Use C++20, OpenMP, SQLite com JSON, yyjson, PCRE2 de 8 bits e libdeflate. Os bancos da competência ficam em `data/sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 16 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
@@ -136,15 +152,6 @@ O gerador conta e ignora ordens alfanuméricas (`skipped`). O cliente rejeita es
 
 - **0001** — uma requisição de um byte em `cnpj.bitmap`. Para a raiz n, leia o byte na posição inteira de n/8 e teste o bit n % 8, a partir do menos significativo.
 - **0002 a 9999** — os cinco primeiros dígitos selecionam dois deslocamentos consecutivos no diretório de `filiais.bin` (100.001 inteiros de 32 bits, little-endian, em bytes desde o início do arquivo). A primeira requisição lê esses oito bytes. Se os deslocamentos forem iguais, a consulta termina. Caso contrário, a segunda lê o intervalo entre eles, excluindo o limite final. Cada registro contém os sete dígitos restantes em três bytes little-endian, em ordem crescente para consulta local.
-
-### Bitmaps públicos por situação
-
-Execute `bun lib/offline/bitmaps.ts data/exports/cnpj-2026-12` com os índices
-completo e ativo do mesmo mês. Para a ordem 0001, o comando gera
-`ativas.bitmap` e `inativas.bitmap` (presentes menos ativas). O comando também gera
-`ativas-filiais.bin` e `inativas-filiais.bin` para ordens numéricas de 0002 a 9999.
-Publique os quatro no bucket cnpj sem compressão HTTP e invalide as quatro URLs no CDN a cada
-substituição. Preserve os índices originais para o pacote offline.
 
 ## Organização do repositório
 

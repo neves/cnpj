@@ -23,7 +23,7 @@ int main() {
   d.write((char *)reason.data, (reason.pos + 7) / 8);
   d.close();
   assert(d);
-  ofstream out(dir + "pages.bin", ios::binary);
+  ofstream out(dir + "cnpj.bin", ios::binary);
   vector<Byte> pages((N + 1) * 512);
   U skip = 0, written = 0;
   auto save = [&](U i, const Block &b) {

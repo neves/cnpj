@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 export function validate(dir: string) {
   const files = readdirSync(dir);
-  const modules = ["autocomplete", "existencia", "resumo", "validacao", "2026-12"];
+  const modules = ["autocomplete", "resumo", "validacao", "2026-12"];
   assert.equal(files.length, 10 + modules.length);
   for (const name of modules) {
     assert.deepEqual(readFileSync(resolve(dir, name + ".js")), readFileSync("../cnpj-client/dist/" + name + ".js"), name);

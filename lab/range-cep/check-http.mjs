@@ -105,11 +105,11 @@ const server = Bun.serve({
               : "bytes " + range.slice(6) + "/426369024",
         },
       });
-    return new Response(Bun.file(dir + "pages.bin"));
+    return new Response(Bun.file(dir + "cnpj.bin"));
   },
 });
 function fileSlice(a, b) {
-  return Bun.file(dir + "pages.bin")
+  return Bun.file(dir + "cnpj.bin")
     .slice(a, b + 1)
     .arrayBuffer();
 }
@@ -117,14 +117,14 @@ try {
   assert.deepEqual(month.dict, Uint8Array.from(file("pages.dict")));
   assert.equal(
     month.url,
-    new URL("../../tmp/range-cep/pages.bin", import.meta.url).href,
+    new URL("../../tmp/range-cep/cnpj.bin", import.meta.url).href,
   );
   assert.throws(
     () => core({ ...month, layout: [2, ...month.layout.slice(1)] }),
     RangeError,
   );
   assert(gzipSync(file("client.mjs"), { level: 9 }).length <= 3072);
-  const local = Bun.file(dir + "pages.bin");
+  const local = Bun.file(dir + "cnpj.bin");
   const fromFile = criarClienteCnpj(local);
   const fromMonth = core(month, local);
   await assert.rejects(

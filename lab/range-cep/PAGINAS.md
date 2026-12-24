@@ -16,7 +16,7 @@ com gzip). A mesma função aceita a URL do objeto ou um arquivo local.
 import { criarClienteCnpj, validate } from "./client.mjs";
 
 const id = "00000000000191";
-const buscar = criarClienteCnpj("/2026-12/pages.bin");
+const buscar = criarClienteCnpj("/2026-12/cnpj.bin");
 if (validate(id)) console.log(await buscar(id));
 ```
 
@@ -59,7 +59,7 @@ const buscar = criarClienteCnpj(dezembro);
 console.log(await buscar("00000000000191"));
 ```
 
-Por padrão, o cliente busca `pages.bin` ao lado do módulo mensal. Passe
+Por padrão, o cliente busca `cnpj.bin` ao lado do módulo mensal. Passe
 `criarClienteCnpj(dezembro, urlOuArquivo)` para escolher outro destino.
 O módulo estável também exporta `validate`.
 

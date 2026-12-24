@@ -5,7 +5,7 @@ import { scan } from "./decoder.mjs";
 import month from "../../tmp/range-cep/2026-12.mjs";
 const file = (name) => readFileSync("tmp/range-cep/" + name);
 const old = file("status-details.bin"),
-  data = file("pages.bin");
+  data = file("cnpj.bin");
 const decode = tables(file("joint-3.dict"), file("reasons.dict"));
 const lookup = scan(month);
 const index = new Uint32Array(1e8),

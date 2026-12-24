@@ -12,7 +12,7 @@ export async function compare(cases,url){
      return new Response(file);
    }
  });
- const offline=create({indice:Bun.file("tmp/range-cep/pages.bin")});
+ const offline=create({indice:Bun.file("tmp/range-cep/cnpj.bin")});
  const counts={};
  for(const [id,row] of cases){
    assert(validarCnpj(id));
