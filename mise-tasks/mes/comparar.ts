@@ -2,22 +2,22 @@
 //MISE description="Compara a base do mês com a anterior e grava diff.sqlite"
 //MISE alias="diff-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
-import { startTask } from "../../lib/cnpj-log.ts";
+import { startTask } from "../../lib/core/log.ts";
 import { Database, constants } from "bun:sqlite";
 import { open, realpath, stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { compareTableFiles, createDiffSchema } from "../../lib/cnpj-diff.ts";
-import { layouts } from "../../lib/cnpj-layout.ts";
+import { compareTableFiles, createDiffSchema } from "../../lib/history/diff.ts";
+import { layouts } from "../../lib/core/layout.ts";
 import {
   previousMonth as precedingMonth,
   diffSignature,
-} from "../../lib/cnpj-month.ts";
-import { inventory } from "../../lib/cnpj-inventory.ts";
+} from "../../lib/core/month.ts";
+import { inventory } from "../../lib/core/inventory.ts";
 import {
   manifest,
   readonlyUri,
   snapshotFile,
-} from "../../lib/cnpj-snapshot.ts";
+} from "../../lib/core/snapshot.ts";
 
 if (import.meta.main) startTask("mes:comparar", Bun.argv[2]);
 type Table = keyof typeof layouts;
@@ -32,8 +32,8 @@ async function main(args: string[]) {
   const [currentMonth] = args;
   const previousMonth = precedingMonth(currentMonth);
   const root = resolve(import.meta.dir, "../..");
-  const previousPath = resolve(root, "sqlite", previousMonth);
-  const currentPath = resolve(root, "sqlite", currentMonth);
+  const previousPath = resolve(root, "data/sqlite", previousMonth);
+  const currentPath = resolve(root, "data/sqlite", currentMonth);
   const output = resolve(currentPath, "diff.sqlite");
   const previous = await realpath(previousPath),
     current = await realpath(currentPath);

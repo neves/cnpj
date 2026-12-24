@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 //MISE description="Consulta o progresso da competência e indica o próximo passo, sem alterar dados"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
-import { startTask, event } from "../../lib/cnpj-log.ts";
+import { startTask, event } from "../../lib/core/log.ts";
 import { Database } from "bun:sqlite";
 import { join, resolve } from "node:path";
-import { layouts } from "../../lib/cnpj-layout.ts";
-import { archiveTable } from "../../lib/cnpj-inventory.ts";
+import { layouts } from "../../lib/core/layout.ts";
+import { archiveTable } from "../../lib/core/inventory.ts";
 import {
   type ValidationReceipt,
   type DiffReceipt,
@@ -15,11 +15,11 @@ import {
   snapshotFiles,
   snapshotStamp,
   stamp,
-} from "../../lib/cnpj-month.ts";
+} from "../../lib/core/month.ts";
 startTask("mes:status", Bun.argv[2]);
 
 const root = resolve(import.meta.dir, "../..");
-const sqlite = join(root, "sqlite");
+const sqlite = join(root, "data/sqlite");
 const tables = Object.keys(layouts);
 const exists = (path: string) => Bun.file(path).exists();
 const state = (month: string, suffix: string) =>

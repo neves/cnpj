@@ -29,4 +29,4 @@ jobs:
         env:
           PARALLEL: ${{ inputs.concurrency }}
           BASE: ${{ inputs.base }}
-        run: bun lib/warm-autocomplete.ts "$PARALLEL" US "$BASE"
+        run: bun lib/autocomplete/warm.ts "$PARALLEL" US "$BASE"

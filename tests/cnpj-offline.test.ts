@@ -6,7 +6,7 @@ import {
   empacotarCnpj,
   instalarCnpj,
   criarClienteCnpjLocal,
-} from "../lib/cnpj-offline";
+} from "../lib/offline/offline";
 
 function branches(active: boolean) {
   const data = Buffer.alloc(400004 + (active ? 2 : 4) * 3);

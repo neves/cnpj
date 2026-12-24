@@ -3,7 +3,7 @@
 //MISE alias="export-cnpj-bitmap"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 //USAGE arg "[diretorio]" help="Diretório que contém empresas.sqlite e recebe cnpj.bitmap"
-import { startTask, phase } from "../../lib/cnpj-log.ts";
+import { startTask, phase } from "../../lib/core/log.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -13,7 +13,7 @@ const [month, directory, ...extra] = Bun.argv.slice(2);
 if (!month || extra.length || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
   throw new Error("Usage: mise run raizes:gerar-bitmap YYYY-MM [DIRETORIO]");
 const project = resolve(import.meta.dir, "../..");
-const folder = directory ? resolve(directory) : join(project, "sqlite", month);
+const folder = directory ? resolve(directory) : join(project, "data/sqlite", month);
 const source = join(folder, "empresas.sqlite");
 const output = join(folder, "cnpj.bitmap");
 const bits = Buffer.alloc(100_000_000 / 8);

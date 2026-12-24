@@ -11,24 +11,24 @@ import {
   months,
   releases,
   download,
-} from "../lib/cnpj-historico-releases.ts";
+} from "../lib/history/historico-releases.ts";
 import {
   largeTables,
   type LargeTable,
   openLargeHistory,
   appendLargeDiff,
-} from "../lib/cnpj-historico-grande.ts";
-import { diffSignature, previousMonth } from "../lib/cnpj-month.ts";
+} from "../lib/history/historico-grande.ts";
+import { diffSignature, previousMonth } from "../lib/core/month.ts";
 
 async function localDiff(table: LargeTable, month: string, work: string) {
-  const path = "sqlite/" + month + "/diff.sqlite";
+  const path = "data/sqlite/" + month + "/diff.sqlite";
   if (await Bun.file(path).exists()) {
     using db = new Database(path, { readonly: true });
     if (db.query("SELECT 1 FROM diff_progresso WHERE tabela=?").get(table))
       return { path, source: path };
   }
-  const before = "sqlite/" + previousMonth(month) + "/" + table + ".sqlite";
-  const after = "sqlite/" + month + "/" + table + ".sqlite";
+  const before = "data/sqlite/" + previousMonth(month) + "/" + table + ".sqlite";
+  const after = "data/sqlite/" + month + "/" + table + ".sqlite";
   if (
     table === "estabelecimentos" &&
     [previousMonth(month), month].includes("2024-12")
@@ -56,7 +56,7 @@ async function localDiff(table: LargeTable, month: string, work: string) {
 }
 
 async function consolidate(table: LargeTable, work: string, extracted: string) {
-  const output = "diffs/" + table + "_historico.sqlite";
+  const output = "data/diffs/" + table + "_historico.sqlite";
   const target = work + "/" + table + ".sqlite";
   using db = openLargeHistory(target, table);
   const pending = months.slice(1).map((month, index) => {
@@ -105,13 +105,13 @@ if (import.meta.main) {
   const tables = largeTables.filter((t) => !selected || t === selected);
   if (!tables.length || Bun.argv.length > 3) throw new Error("Tabela inválida");
   await mkdir(cache, { recursive: true });
-  await mkdir("diffs", { recursive: true });
+  await mkdir("data/diffs", { recursive: true });
   const scratch = join(
     Bun.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
     "cnpj",
   );
   await mkdir(scratch, { recursive: true });
-  const work = await mkdtemp("diffs/.historico-grandes-");
+  const work = await mkdtemp("data/diffs/.historico-grandes-");
   let extracted: string | undefined;
   try {
     extracted = await mkdtemp(join(scratch, "historico-"));

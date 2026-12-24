@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { transformSnapshot } from "../lib/cnpj-transform.ts";
-import { layouts } from "../lib/cnpj-layout.ts";
+import { transformSnapshot } from "../lib/import/transform.ts";
+import { layouts } from "../lib/core/layout.ts";
 
 const schema = await Bun.file(
-  new URL("../lib/cnpj-schema.sql", import.meta.url),
+  new URL("../lib/import/schema.sql", import.meta.url),
 ).text();
 function fixture() {
   const db = new Database(":memory:");

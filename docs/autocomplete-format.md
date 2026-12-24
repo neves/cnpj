@@ -91,7 +91,7 @@ Para executar manualmente, use a aba Actions ou o comando abaixo. O parâmetro a
 gh workflow run autocomplete-cache.yml --repo neves/cnpj -f concurrency=1 -f base=ativos
 ```
 
-O container já inclui Bun. O script confirma que a Cloudflare identifica a saída como US antes de enviar HEAD para os 20.000 arquivos da base escolhida. Se o runner sair por outro país, o job falha antes do aquecimento. Para testar de outra região, execute localmente `bun lib/warm-autocomplete.ts 1 BR ativos` a partir do Brasil.
+O container já inclui Bun. O script confirma que a Cloudflare identifica a saída como US antes de enviar HEAD para os 20.000 arquivos da base escolhida. Se o runner sair por outro país, o job falha antes do aquecimento. Para testar de outra região, execute localmente `bun lib/autocomplete/warm.ts 1 BR ativos` a partir do Brasil.
 
 Cada tentativa registra o tempo decorrido desde o começo do aquecimento, duração em ms, caminho, tentativa, HTTP, CF-Cache-Status e datacenter do CF-Ray. Falhas de rede, HTTP 408, 429 e 5xx têm até três novas tentativas após 1, 2 e 4 segundos. O resumo usa todas as tentativas, incluindo erros, para a média e os percentis pelo posto mais próximo. O tempo total inclui as esperas. O job falha se algum arquivo continuar indisponível.
 

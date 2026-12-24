@@ -31,7 +31,7 @@ Execute na raiz do projeto. O programa cria os arquivos auxiliares ao lado das c
 ```sh
 work=$(mktemp -d)
 g++ -O3 -march=native -std=c++17 lab/bitmap-local/compact.cpp -lzstd -o "$work/compact"
-cp exports/cnpj-2026-12/*.bitmap "$work/"
+cp data/exports/cnpj-2026-12/*.bitmap "$work/"
 cd "$work"
 for f in *.bitmap; do
   gzip -9cn "$f" > "$f.gz"
@@ -62,7 +62,7 @@ O programa experimental usa diferenças entre chaves numéricas sucessivas em .d
 ```sh
 work=$(mktemp -d)
 g++ -std=c++17 -O3 lab/bitmap-local/filiais.cpp -o "$work/pack"
-cp exports/cnpj-2026-12/filiais*.bin "$work/"
+cp data/exports/cnpj-2026-12/filiais*.bin "$work/"
 cd "$work"
 ./pack *.bin
 for f in *.bin *.delta *.runs; do

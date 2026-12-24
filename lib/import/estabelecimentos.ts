@@ -1,6 +1,6 @@
-import { phase } from "./cnpj-log.ts";
+import { phase } from "../core/log.ts";
 import type { Database } from "bun:sqlite";
-import { comparisonValue, layouts } from "./cnpj-layout.ts";
+import { comparisonValue, layouts } from "../core/layout.ts";
 
 const fields = layouts.estabelecimentos.split(" ");
 const keys = fields.slice(0, 3).join(", ");

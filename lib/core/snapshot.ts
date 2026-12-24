@@ -8,7 +8,7 @@ export const manifest = "_cnpj_import";
 export function defaultSnapshot(archives: string) {
   return resolve(
     import.meta.dir,
-    "../sqlite",
+    "../../data/sqlite",
     basename(archives).replace(/^receita-/, ""),
   );
 }

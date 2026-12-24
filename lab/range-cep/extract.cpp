@@ -12,7 +12,7 @@ int main() {
     for (int t = 0; t < 2; t++)
       for (int j = 0; j < 100; j++) {
         int f = g * 100 + j;
-        sprintf(path, "exports/%sativos-2026-12/assets/%03d/%02d.bin",
+        sprintf(path, "data/exports/%sativos-2026-12/assets/%03d/%02d.bin",
                 t ? "in" : "", g, j);
         auto z = gzopen(path, "rb");
         assert(z);

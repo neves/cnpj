@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { childUsage, phase, startTask } from "./cnpj-log.ts";
+import { childUsage, phase, startTask } from "./log.ts";
 
 // One logger for the entire shell task, never one Bun process per record.
 const [task, script, ...args] = Bun.argv.slice(2);

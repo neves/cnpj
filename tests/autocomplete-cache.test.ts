@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pathFor, stats, warm } from "../lib/warm-autocomplete";
+import { pathFor, stats, warm } from "../lib/autocomplete/warm";
 
 test("20.000 caminhos únicos no layout C5", () => {
   const paths = Array.from({ length: 20000 }, (_, i) => pathFor(i));

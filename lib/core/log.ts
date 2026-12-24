@@ -27,7 +27,7 @@ export function startTask(task: string, month?: string) {
   const run = Bun.env.CNPJ_RUN_ID ?? Bun.randomUUIDv7();
   const file = resolve(
     Bun.env.CNPJ_LOG_FILE ??
-      `${import.meta.dir}/../tmp/logs/${run.replace(/[^a-zA-Z0-9_-]/g, "_")}.jsonl`,
+      `${import.meta.dir}/../../tmp/logs/${run.replace(/[^a-zA-Z0-9_-]/g, "_")}.jsonl`,
   );
   let fd: number;
   try {

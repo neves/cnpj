@@ -165,7 +165,7 @@ static void load(zip_uint64_t size) {
 int main(int argc, char **argv) {
   if (argc != 7)
     return 2;
-  // Arguments come from the coordinator, SQL only from cnpj-layout.ts.
+  // Arguments come from the coordinator, SQL only from ../core/layout.ts.
   const char *path = argv[1], *table_db = argv[2], *ledger = argv[3],
              *name = argv[4];
   kinds = argv[5];

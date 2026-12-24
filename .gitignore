@@ -4,8 +4,8 @@ tmp/
 /*.sqlite-journal
 /*.sqlite-wal
 /*.sqlite-shm
-/sqlite/
-/diffs/
-/exports/
+/data/sqlite/
+/data/diffs/
+/data/exports/
 
-/explorer/dist/
+/apps/explorer/dist/

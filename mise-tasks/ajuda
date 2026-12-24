@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Mostra a ordem das tarefas, os pré-requisitos e exemplos"
 if [[ ${CNPJ_LOG:-1} != 0 && ( ${CNPJ_LOG:-} == 1 || -n ${CNPJ_LOG_FILE:-} ) && ${CNPJ_SHELL_TASK:-} != "ajuda" ]]; then
-  exec bun "$(dirname "$(realpath "$0")")/../lib/cnpj-shell.ts" "ajuda" "$0" "$@"
+  exec bun "$(dirname "$(realpath "$0")")/../lib/core/shell.ts" "ajuda" "$0" "$@"
 fi
 set -eu
 cat <<'HELP'
@@ -27,10 +27,10 @@ Operações independentes
   mise run historico                       Consolida os diffs mensais de países, municípios, CNAEs, motivos, naturezas jurídicas e qualificações
   mise run historico-grandes               Gera um histórico por tabela grande, em sequência
   mise run base:integridade 2025-03         Verifica SQLite sem ZIPs
-  mise run base:transformar sqlite/2025-03  Atualiza uma base antiga
+  mise run base:transformar data/sqlite/2025-03  Atualiza uma base antiga
   mise run raizes:exportar-txt 2025-03      Lê empresas.sqlite
   mise run raizes:gerar-bitmap 2025-03      Lê empresas.sqlite sem usar TXT
-  mise run raizes:consultar sqlite/2025-03/cnpj.bitmap 12345678
+  mise run raizes:consultar data/sqlite/2025-03/cnpj.bitmap 12345678
 
 Arquivamento opcional
   mise run mes:publicar 2025-02    Publica os SQLite em um GitHub Release

@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
-import { bitmapEvents, hashIndex, keyFields, type HashIndex } from "./cnpj-hash.ts";
-import { comparisonValue, layouts } from "./cnpj-layout.ts";
-import { phase } from "./cnpj-log.ts";
-import { readonlyUri } from "./cnpj-snapshot.ts";
+import { bitmapEvents, hashIndex, keyFields, type HashIndex } from "../core/hash.ts";
+import { comparisonValue, layouts } from "../core/layout.ts";
+import { phase } from "../core/log.ts";
+import { readonlyUri } from "../core/snapshot.ts";
 
 type Table = keyof typeof layouts;
 

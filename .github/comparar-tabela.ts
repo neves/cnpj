@@ -1,10 +1,10 @@
 import { Database, constants } from "bun:sqlite";
 import { open, realpath } from "node:fs/promises";
-import { compareTableFiles, createDiffSchema } from "../lib/cnpj-diff.ts";
-import { layouts } from "../lib/cnpj-layout.ts";
-import { startTask } from "../lib/cnpj-log.ts";
-import { diffSignature, previousMonth } from "../lib/cnpj-month.ts";
-import { quickCheck } from "../lib/cnpj-snapshot.ts";
+import { compareTableFiles, createDiffSchema } from "../lib/history/diff.ts";
+import { layouts } from "../lib/core/layout.ts";
+import { startTask } from "../lib/core/log.ts";
+import { diffSignature, previousMonth } from "../lib/core/month.ts";
+import { quickCheck } from "../lib/core/snapshot.ts";
 
 const [month, tableName, oldFile, newFile, output, ...extra] = Bun.argv.slice(2);
 if (!month || !Object.hasOwn(layouts, tableName) || !oldFile || !newFile || !output || extra.length)

@@ -2,24 +2,24 @@
 //MISE description="Confere a base SQLite com os ZIPs da importação"
 //MISE alias="check-cnpj"
 //USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
-//USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
+//USAGE arg "[destino]" help="Pasta SQLite (padrão data/sqlite/YYYY-MM)"
 //USAGE flag "--full" help="Compara todos os valores dos CSVs"
 //USAGE flag "--indexed-counts" help="Reutiliza contagens de índices de hash válidos"
-import { startTask, phase } from "../../lib/cnpj-log.ts";
+import { startTask, phase } from "../../lib/core/log.ts";
 import { Database } from "bun:sqlite";
 import {
   mergeTiedEstablishmentRows,
   type EstablishmentRow,
-} from "../../lib/cnpj-estabelecimentos.ts";
-import { indexedRowCount } from "../../lib/cnpj-hash.ts";
+} from "../../lib/import/estabelecimentos.ts";
+import { indexedRowCount } from "../../lib/core/hash.ts";
 import {
   defaultSnapshot,
   openSnapshot,
   snapshotFile,
-} from "../../lib/cnpj-snapshot.ts";
-import { layouts, logradouroTypes, storageValues } from "../../lib/cnpj-layout.ts";
+} from "../../lib/core/snapshot.ts";
+import { layouts, logradouroTypes, storageValues } from "../../lib/core/layout.ts";
 import { resolve } from "node:path";
-import { csvBatches, discover } from "../../lib/cnpj-archive.ts";
+import { csvBatches, discover } from "../../lib/release/archive.ts";
 startTask("base:validar");
 
 

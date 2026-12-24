@@ -4,7 +4,7 @@ A execução de dezembro de 2026 leu 19.900 binários C3 e 28.951.681 registros.
 
 ```sh
 g++ -O3 -std=c++20 -fopenmp lab/autocomplete-assets/bench12.cpp -ldeflate -o tmp/bench12
-timeout 124.494s tmp/bench12 exports/autocomplete-v3-2026-12/assets
+timeout 124.494s tmp/bench12 data/exports/autocomplete-v3-2026-12/assets
 ```
 
 | Medida em bytes | C3 publicado | Protótipo |

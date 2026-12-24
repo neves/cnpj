@@ -18,7 +18,7 @@ A última variante ultrapassa o orçamento inicial de 3 KiB do cliente em 393 by
 
 Na raiz, execute `sha256sum -c lab/range-cep/dezembro-2026.sha256`. Os arquivos em tmp estão fora do Git. As duas tabelas devem acompanhar a mesma versão do objeto. O arquivo não contém um cabeçalho com os parâmetros de leitura.
 
-Para reproduzir a partir dos 40 mil arquivos C5 e C6 em `exports/{ativos,inativos}-2026-12/assets`, use Linux little-endian, GCC com C++20, OpenMP e zlib. Mantenha as asserções habilitadas, pois alguns programas executam operações de E/S dentro delas. A sequência abaixo sobrescreve os resultados locais.
+Para reproduzir a partir dos 40 mil arquivos C5 e C6 em `data/exports/{ativos,inativos}-2026-12/assets`, use Linux little-endian, GCC com C++20, OpenMP e zlib. Mantenha as asserções habilitadas, pois alguns programas executam operações de E/S dentro delas. A sequência abaixo sobrescreve os resultados locais.
 
 ```sh
 set -e

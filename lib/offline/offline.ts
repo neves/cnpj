@@ -1,7 +1,7 @@
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { criarClienteCnpj } from "./cnpj-exists";
+import { criarClienteCnpj } from "./exists";
 
 const names = [
   "cnpj.bitmap",

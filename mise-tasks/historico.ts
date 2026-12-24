@@ -8,19 +8,19 @@ import {
   appendDiff,
   createHistory,
   diffSnapshots,
-} from "../lib/cnpj-historico.ts";
-import { previousMonth } from "../lib/cnpj-month.ts";
+} from "../lib/history/historico.ts";
+import { previousMonth } from "../lib/core/month.ts";
 
 import {
   cache,
   months,
   releases,
   download,
-} from "../lib/cnpj-historico-releases.ts";
-const output = "diffs/historico.sqlite";
+} from "../lib/history/historico-releases.ts";
+const output = "data/diffs/historico.sqlite";
 await mkdir(cache, { recursive: true });
-await mkdir("diffs", { recursive: true });
-const work = await mkdtemp("diffs/.historico-");
+await mkdir("data/diffs", { recursive: true });
+const work = await mkdtemp("data/diffs/.historico-");
 try {
   const target = work + "/historico.sqlite";
   using db = new Database(target);

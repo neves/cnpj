@@ -8,11 +8,11 @@ import {
   hashIndex,
   indexedRowCount,
   type HashIndex,
-} from "../lib/cnpj-hash.ts";
-import { compareTable, createDiffSchema } from "../lib/cnpj-diff.ts";
-import { hashBackend } from "../lib/cnpj-native.ts";
-import { layouts } from "../lib/cnpj-layout.ts";
-import { readonlyUri } from "../lib/cnpj-snapshot.ts";
+} from "../lib/core/hash.ts";
+import { compareTable, createDiffSchema } from "../lib/history/diff.ts";
+import { hashBackend } from "../lib/core/native.ts";
+import { layouts } from "../lib/core/layout.ts";
+import { readonlyUri } from "../lib/core/snapshot.ts";
 
 type Table = keyof typeof layouts;
 async function snapshot(

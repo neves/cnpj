@@ -12,7 +12,7 @@ export_dictionary() {
 
 export_dictionary cnaes cnae 7
 export_dictionary naturezas natureza 4
-bun "$(dirname "$0")/municipios/exportar.ts" "$src/municipios.sqlite" "$dest/municipio.json"
+bun "$(dirname "$0")/../municipios/exportar.ts" "$src/municipios.sqlite" "$dest/municipio.json"
 export_dictionary paises pais 3
 export_dictionary motivos motivo 2
 export_dictionary qualificacoes qualificacao 2

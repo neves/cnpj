@@ -2,9 +2,9 @@
 #MISE description="Importa ZIPs locais, transforma as tabelas e cria índices"
 #MISE alias="import-cnpj-bash"
 #USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
-#USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
+#USAGE arg "[destino]" help="Pasta SQLite (padrão data/sqlite/YYYY-MM)"
 if [[ ${CNPJ_LOG:-1} != 0 && ${CNPJ_SHELL_TASK:-} != "base:importar" ]]; then
-  exec bun "$(dirname "$(realpath "$0")")/../../lib/cnpj-shell.ts" "base:importar" "$0" "$@"
+  exec bun "$(dirname "$(realpath "$0")")/../../lib/core/shell.ts" "base:importar" "$0" "$@"
 fi
 set -euo pipefail
 export LC_ALL=C
@@ -19,8 +19,8 @@ if (( $# == 2 )); then
   db=$(realpath -m "$2")
 else
   name=${dir##*/}
-  mkdir -p "$project/sqlite"
-  db="$project/sqlite/${name#receita-}"
+  mkdir -p "$project/data/sqlite"
+  db="$project/data/sqlite/${name#receita-}"
 fi
 lib="$project/lib"
 shopt -s nullglob nocaseglob
@@ -35,7 +35,7 @@ flock -n 8 || die "Another importer is running for this snapshot"
 
 export SQLITE_TMPDIR="${SQLITE_TMPDIR:-$db}"
 metric import.inventory
-bun "$lib/cnpj-layout.ts" "$work"
+bun "$lib/core/layout.ts" "$work"
 tables=(empresas estabelecimentos simples socios cnaes municipios motivos paises naturezas qualificacoes)
 sql=(sqlite3 -batch -bail -init "$work/attach.sql" "$db/_cnpj_import.sqlite")
 for table in "${tables[@]}"; do
@@ -65,7 +65,7 @@ done
 "${sql[@]}" <<SQL
 BEGIN IMMEDIATE;
 CREATE TEMP TABLE assertion(ok INTEGER NOT NULL CHECK(ok=1));
-.read "$lib/cnpj-schema.sql"
+.read "$lib/import/schema.sql"
 CREATE TEMP TABLE source(archive,id,member,size,crc);
 .read "$work/source.sql"
 -- The first transaction registers the whole release, including pending jobs.
@@ -85,9 +85,9 @@ metric end
 native=${CNPJ_NATIVE_IMPORT:-auto}
 [[ $native == auto || $native == 1 || $native == 0 ]] || die "Invalid CNPJ_NATIVE_IMPORT"
 if [[ $native != 0 ]]; then metric import.compile; fi
-if [[ $native != 0 ]] && cc -O3 "$lib/cnpj-load.c" -o "$work/load" -lsqlite3 -lzip 2>"$work/build.log"; then
+if [[ $native != 0 ]] && cc -O3 "$lib/import/load.c" -o "$work/load" -lsqlite3 -lzip 2>"$work/build.log"; then
   metric end
-  bun "$lib/cnpj-load.ts" "$work/load" "$dir" "$db"
+  bun "$lib/import/load.ts" "$work/load" "$dir" "$db"
 else
   if [[ $native == 1 ]]; then cat "$work/build.log" >&2; die "Native importer unavailable"; fi
   if [[ $native != 0 ]]; then metric error; fi
@@ -127,6 +127,6 @@ bun "$project/mise-tasks/base/transformar.ts" "$db"
 metric end
 echo "Indexing CNPJ lookup columns"
 metric import.indexes
-"${sql[@]}" < "$lib/cnpj-indexes.sql"
+"${sql[@]}" < "$lib/import/indexes.sql"
 metric end
 "${sql[@]}" "SELECT count(*) || ' archives, ' || sum(rows) || ' rows' FROM _cnpj_import WHERE done=1;"

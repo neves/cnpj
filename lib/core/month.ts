@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { layouts } from "./cnpj-layout.ts";
-import { manifest } from "./cnpj-snapshot.ts";
+import { layouts } from "./layout.ts";
+import { manifest } from "./snapshot.ts";
 
 type FileStamps = Record<string, number[]>;
 export type ValidationReceipt = { database: FileStamps; zips: FileStamps };

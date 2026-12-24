@@ -13,10 +13,10 @@ if [[ ! $month =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
   echo "Uso: mise run mes:publicar YYYY-MM [--preparar]" >&2
   exit 1
 fi
-mkdir -p "$root/sqlite/.monthly"
-exec 9>>"$root/sqlite/.monthly/lock"
+mkdir -p "$root/data/sqlite/.monthly"
+exec 9>>"$root/data/sqlite/.monthly/lock"
 flock -n 9
-exec 8<"$root/sqlite/$month"
+exec 8<"$root/data/sqlite/$month"
 flock -n 8
 cd "$root"
-exec bun "$root/lib/cnpj-release.ts" "$@"
+exec bun "$root/lib/release/release.ts" "$@"

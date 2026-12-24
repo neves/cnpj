@@ -1,6 +1,6 @@
-import { compareTable, createDiffSchema } from "../lib/cnpj-diff.ts";
-import { layouts } from "../lib/cnpj-import.ts";
-import { openSnapshot } from "../lib/cnpj-snapshot.ts";
+import { compareTable, createDiffSchema } from "../lib/history/diff.ts";
+import { layouts } from "../lib/import/import.ts";
+import { openSnapshot } from "../lib/core/snapshot.ts";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { symlink, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -25,11 +25,11 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
       join(tasks, "mes/comparar.ts"),
     );
     const schema = await Bun.file(
-      join(import.meta.dir, "../lib/cnpj-schema.sql"),
+      join(import.meta.dir, "../lib/import/schema.sql"),
     ).text();
     for (const month of ["2023-12", "2024-01"]) {
       using db = await openSnapshot(
-        join(dir, "sqlite", month),
+        join(dir, "data/sqlite", month),
         Object.keys(layouts),
         true,
       );
@@ -48,7 +48,7 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
         );
       }
     }
-    const target = join(dir, "sqlite", "2024-01", "diff.sqlite");
+    const target = join(dir, "data/sqlite", "2024-01", "diff.sqlite");
     function run(month = "2024-01") {
       return Bun.spawnSync([
         Bun.argv[0],
@@ -112,7 +112,7 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
     // manifest, month directory, and row counts are unchanged.
     {
       using changed = new Database(
-        join(dir, "sqlite", "2024-01", "empresas.sqlite"),
+        join(dir, "data/sqlite", "2024-01", "empresas.sqlite"),
       );
       changed.run(
         "UPDATE empresas SET razao_social='editada' WHERE cnpj_basico=3",
@@ -122,7 +122,7 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
     expect(stale.exitCode).not.toBe(0);
     expect(stale.stderr.toString()).toContain("bases de origem mudaram");
     using broken = new Database(
-      join(dir, "sqlite", "2024-01", "_cnpj_import.sqlite"),
+      join(dir, "data/sqlite", "2024-01", "_cnpj_import.sqlite"),
     );
     broken.run("UPDATE _cnpj_import SET rows=0");
     await rm(target);

@@ -4,7 +4,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
-    "directory": "./exports/inativos-2026-12/assets",
+    "directory": "./data/exports/inativos-2026-12/assets",
     "html_handling": "none",
     "not_found_handling": "none"
   }

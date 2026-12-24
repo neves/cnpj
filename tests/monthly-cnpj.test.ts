@@ -34,7 +34,7 @@ test("monthly workflow resumes through diff validation and cleanup", async () =>
       await cp(join(root, folder), join(project, folder), { recursive: true });
     await Bun.write(join(project, "mise-tasks/mes/publicar"), `#!/usr/bin/env bash
 set -eu
-test -f "sqlite/.monthly/$1.diff.json"
+test -f "data/sqlite/.monthly/$1.diff.json"
 test -z "$(find "tmp/zips/$1" -name '*.zip' -print -quit)"
 printf 'Publicando %s\n' "$1"
 `);
@@ -132,13 +132,13 @@ printf 'Publicando %s\n' "$1"
       ]);
       return { exitCode, stdout, stderr };
     };
-    const target = join(project, "sqlite/2024-01/diff.sqlite");
-    await mkdir(join(project, "sqlite/2024-01"), { recursive: true });
+    const target = join(project, "data/sqlite/2024-01/diff.sqlite");
+    await mkdir(join(project, "data/sqlite/2024-01"), { recursive: true });
     await writeFile(target, "broken");
     expect(status()).toContain("erro de leitura de diff.sqlite");
     const checker = join(project, "mise-tasks/base/validar.ts");
     const original = await Bun.file(checker).text();
-    const state = join(project, "sqlite/.monthly");
+    const state = join(project, "data/sqlite/.monthly");
     const receipt = Bun.file(join(state, "2023-12.validated.json"));
     const importing = join(state, "2023-12.importing");
     const badJobs = await runMonth("0");
@@ -150,7 +150,7 @@ printf 'Publicando %s\n' "$1"
     expect(invalid.stderr).toContain("ZIP integrity check failed");
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThanOrEqual(8);
-    const baseline = join(project, "sqlite/2023-12/_cnpj_import.sqlite");
+    const baseline = join(project, "data/sqlite/2023-12/_cnpj_import.sqlite");
     expect(await Bun.file(baseline).exists()).toBe(false);
     corrupt = false;
     requests.length = 0;
@@ -179,7 +179,7 @@ printf 'Publicando %s\n' "$1"
     expect(
       (
         await Array.fromAsync(
-          new Bun.Glob("*/*.sqlite").scan(join(project, "sqlite")),
+          new Bun.Glob("*/*.sqlite").scan(join(project, "data/sqlite")),
         )
       ).length,
     ).toBe(23);
@@ -223,10 +223,10 @@ printf 'Publicando %s\n' "$1"
     for (const month of ["2023-12", "2024-01"]) {
       let indexCount = 0;
       for (const path of new Bun.Glob("*.sqlite").scanSync(
-        join(project, "sqlite", month),
+        join(project, "data/sqlite", month),
       )) {
         if (path === "diff.sqlite") continue;
-        using db = new Database(join(project, "sqlite", month, path), {
+        using db = new Database(join(project, "data/sqlite", month, path), {
           readonly: true,
         });
         expect(
@@ -280,7 +280,7 @@ printf 'Publicando %s\n' "$1"
       n: 12,
     });
     const before = (await Bun.file(target).stat()).mtimeMs;
-    const dir = join(project, "sqlite/2024-01");
+    const dir = join(project, "data/sqlite/2024-01");
     const manifest = Bun.file(join(dir, "_cnpj_import.sqlite"));
     const stamp = (await manifest.stat()).mtimeMs;
     const digest = Bun.CryptoHasher.hash(

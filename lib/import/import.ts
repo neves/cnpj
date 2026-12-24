@@ -1,13 +1,13 @@
-import { phase, event } from "./cnpj-log.ts";
+import { phase, event } from "../core/log.ts";
 import { Database } from "bun:sqlite";
 import { resolve } from "node:path";
 
-import { prepareHashes } from "./cnpj-hash.ts";
-export { archiveTable } from "./cnpj-inventory.ts";
-import { defaultSnapshot, openSnapshot } from "./cnpj-snapshot.ts";
-import { layouts, storageValues } from "./cnpj-layout.ts";
-import { transformFiles } from "./cnpj-transform.ts";
-export { layouts } from "./cnpj-layout.ts";
+import { prepareHashes } from "../core/hash.ts";
+export { archiveTable } from "../core/inventory.ts";
+import { defaultSnapshot, openSnapshot } from "../core/snapshot.ts";
+import { layouts, storageValues } from "../core/layout.ts";
+import { transformFiles } from "./transform.ts";
+export { layouts } from "../core/layout.ts";
 
 export type Member = {
   archive: string;
@@ -121,7 +121,7 @@ export async function runImport<J extends Member>(
     db.run("PRAGMA busy_timeout=5000");
     db.run("PRAGMA synchronous=FULL");
     const schema = await Bun.file(
-      new URL("./cnpj-schema.sql", import.meta.url),
+      new URL("./schema.sql", import.meta.url),
     ).text();
     db.transaction(() => {
       db.exec(schema);

@@ -3,7 +3,7 @@
 #MISE alias="export-cnpj"
 #USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 if [[ ${CNPJ_LOG:-1} != 0 && ${CNPJ_SHELL_TASK:-} != "raizes:exportar-txt" ]]; then
-  exec bun "$(dirname "$(realpath "$0")")/../../lib/cnpj-shell.ts" "raizes:exportar-txt" "$0" "$@"
+  exec bun "$(dirname "$(realpath "$0")")/../../lib/core/shell.ts" "raizes:exportar-txt" "$0" "$@"
 fi
 set -euo pipefail
 export LC_ALL=C
@@ -16,8 +16,8 @@ if [[ $# != 1 || ! $1 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
   exit 2
 fi
 project=$(realpath "$(dirname "$(realpath "$0")")/../..")
-source_db="$project/sqlite/$1/empresas.sqlite"
-output="$project/exports/cnpj-basico-$1.txt"
+source_db="$project/data/sqlite/$1/empresas.sqlite"
+output="$project/data/exports/cnpj-basico-$1.txt"
 mkdir -p "$(dirname "$output")"
 partial=$(mktemp "$output.XXXXXXXX")
 trap 'rm -f -- "$partial"' EXIT

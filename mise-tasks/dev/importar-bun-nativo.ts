@@ -2,11 +2,11 @@
 //MISE description="Importador alternativo em Bun com leitura nativa de ZIP"
 //MISE alias="import-cnpj-native"
 //USAGE arg "<zips>" help="Pasta com os ZIPs de uma competência"
-//USAGE arg "[destino]" help="Pasta SQLite (padrão sqlite/YYYY-MM)"
-import { startTask } from "../../lib/cnpj-log.ts";
+//USAGE arg "[destino]" help="Pasta SQLite (padrão data/sqlite/YYYY-MM)"
+import { startTask } from "../../lib/core/log.ts";
 import { resolve } from "node:path";
-import { archiveTable, type Batch, runImport } from "../../lib/cnpj-import.ts";
-import { memberText, zipMembers } from "../../lib/cnpj-zip.ts";
+import { archiveTable, type Batch, runImport } from "../../lib/import/import.ts";
+import { memberText, zipMembers } from "../../lib/import/zip.ts";
 if (import.meta.main) startTask("dev:importar-bun-nativo");
 
 async function discover(dir: string) {

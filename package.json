@@ -12,7 +12,7 @@
     "@types/sql.js": "^1.16.1"
   },
   "scripts": {
-    "explorer": "bun explorer/build.ts --serve",
-    "explorer:build": "bun explorer/build.ts"
+    "explorer": "bun apps/explorer/build.ts --serve",
+    "explorer:build": "bun apps/explorer/build.ts"
   }
 }

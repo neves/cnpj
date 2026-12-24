@@ -9,8 +9,8 @@ mkdir "$LAB"
 uv venv --python 3.12 "$LAB/.venv"
 uv pip install --python "$LAB/.venv/bin/python" -r "$SCRIPTS/requirements.txt"
 export PATH="$LAB/.venv/bin:$PATH"
-bun -e 'import {logradouroTypes} from "./lib/cnpj-layout"; console.log(JSON.stringify(logradouroTypes))' > "$LAB/streets.json"
-bun lib/cnpj-exists-build.ts "$DATA/estabelecimentos.sqlite" "$LAB/index"
+bun -e 'import {logradouroTypes} from "./lib/core/layout"; console.log(JSON.stringify(logradouroTypes))' > "$LAB/streets.json"
+bun lib/offline/exists-build.ts "$DATA/estabelecimentos.sqlite" "$LAB/index"
 cd "$LAB"
 python "$SCRIPTS/census.py" "$LAB/index" > census.json
 sqlite3 -readonly "$DATA/socios.sqlite" 'select cnpj_basico,count(*) as n from socios indexed by idx_socios_cnpj_basico group by cnpj_basico order by n desc limit 10' > top.txt

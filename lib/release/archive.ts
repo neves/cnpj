@@ -1,6 +1,6 @@
-import { phase, childUsage } from "./cnpj-log.ts";
+import { phase, childUsage } from "../core/log.ts";
 import { basename, resolve } from "node:path";
-import { archiveTable } from "./cnpj-inventory.ts";
+import { archiveTable } from "../core/inventory.ts";
 
 export async function goodZip(path: string) {
   if (!(await Bun.file(path).exists())) return false;

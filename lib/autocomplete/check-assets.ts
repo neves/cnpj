@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import municipalities from "./municipios/mapa.json";
+import municipalities from "../municipios/mapa.json";
 import assert from "node:assert/strict";
 
 export function validate(dir: string) {

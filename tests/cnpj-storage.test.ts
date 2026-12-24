@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { layouts } from "../lib/cnpj-layout.ts";
-import { transformSnapshot } from "../lib/cnpj-transform.ts";
+import { layouts } from "../lib/core/layout.ts";
+import { transformSnapshot } from "../lib/import/transform.ts";
 
 test("Bun and shell importers store the same explicit SQLite values", async () => {
   const root = await mkdtemp(join(tmpdir(), "cnpj-storage-"));
@@ -221,7 +221,7 @@ test("v7 rejects duplicate or NULL Simples roots without losing the v6 rows", as
   for (const table of Object.keys(layouts))
     db.exec(`ATTACH ':memory:' AS ${table}`);
   db.exec(
-    await Bun.file(join(import.meta.dir, "../lib/cnpj-schema.sql")).text(),
+    await Bun.file(join(import.meta.dir, "../lib/import/schema.sql")).text(),
   );
   transformSnapshot(db);
   db.exec(`DELETE FROM _cnpj_transform WHERE version>=7;

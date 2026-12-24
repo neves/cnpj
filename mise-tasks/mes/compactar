@@ -3,7 +3,7 @@
 #MISE alias="compress-cnpj"
 #USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 if [[ ${CNPJ_LOG:-1} != 0 && ${CNPJ_SHELL_TASK:-} != "mes:compactar" ]]; then
-  exec bun "$(dirname "$(realpath "$0")")/../../lib/cnpj-shell.ts" "mes:compactar" "$0" "$@"
+  exec bun "$(dirname "$(realpath "$0")")/../../lib/core/shell.ts" "mes:compactar" "$0" "$@"
 fi
 set -euo pipefail
 export LC_ALL=C
@@ -24,7 +24,7 @@ stats() {
 [[ $# == 1 && $1 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || fail "Usage: $0 YYYY-MM"
 level=${CNPJ_ZSTD_LEVEL-12}
 [[ $level =~ ^([1-9]|1[0-9])$ ]] || fail "CNPJ_ZSTD_LEVEL must be an integer from 1 to 19"
-root=$(realpath "$(dirname "$(realpath "$0")")/../..")/sqlite
+root=$(realpath "$(dirname "$(realpath "$0")")/../..")/data/sqlite
 src="$root/$1"
 dest="$root/compressed/$1"
 mkdir -p "$root/.monthly"

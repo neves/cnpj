@@ -16,7 +16,7 @@ async function compileNative() {
         "-O3",
         "-shared",
         "-fPIC",
-        join(import.meta.dir, "cnpj-hash.c"),
+        join(import.meta.dir, "hash.c"),
         "-o",
         path,
         "-lxxhash",

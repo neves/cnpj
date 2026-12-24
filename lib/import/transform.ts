@@ -1,5 +1,5 @@
-import { timed } from "./cnpj-log.ts";
-import { rebuildEstablishments, type ArchivedEstablishmentCopy } from "./cnpj-estabelecimentos.ts";
+import { timed } from "../core/log.ts";
+import { rebuildEstablishments, type ArchivedEstablishmentCopy } from "./estabelecimentos.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, renameSync } from "node:fs";
 import {
@@ -8,9 +8,9 @@ import {
   openSnapshot,
   readonlyUri,
   snapshotFile,
-} from "./cnpj-snapshot.ts";
+} from "../core/snapshot.ts";
 
-import { layouts, storageValues } from "./cnpj-layout.ts";
+import { layouts, storageValues } from "../core/layout.ts";
 
 const valueTransformVersion = 4;
 const scoreFields = layouts.empresas.split(" ").slice(1);

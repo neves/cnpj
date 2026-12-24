@@ -1,10 +1,10 @@
 import { Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { indexedRowCount } from "./cnpj-hash.ts";
-import { layouts } from "./cnpj-layout.ts";
-import { phase, startTask } from "./cnpj-log.ts";
-import { previousMonth, readJson, snapshotStamp, stamp } from "./cnpj-month.ts";
+import { indexedRowCount } from "../core/hash.ts";
+import { layouts } from "../core/layout.ts";
+import { phase, startTask } from "../core/log.ts";
+import { previousMonth, readJson, snapshotStamp, stamp } from "../core/month.ts";
 
 const maxAssetBytes = 1_916_238_762;
 const GiB = 1024 ** 3;
@@ -172,8 +172,8 @@ if (!month || (flags.length && !(flags.length === 1 && flags[0] === "--preparar"
 const prev = previousMonth(month);
 startTask("mes:publicar", month);
 const prepare = flags.includes("--preparar");
-const root = resolve(import.meta.dir, "..");
-const source = join(root, "sqlite", month);
+const root = resolve(import.meta.dir, "../..");
+const source = join(root, "data/sqlite", month);
 const tag = `cnpj-${month}`;
 const repo = prepare ? "" : JSON.parse(await command(["gh", "repo", "view", "--json", "nameWithOwner"], true)).nameWithOwner;
 const draft = prepare ? undefined : await findRelease(tag, repo);
@@ -200,7 +200,7 @@ const versions = ledger.query<{ version: number }, []>(
 ).all().map(({ version }) => version);
 if (![5, 7, 8].every((version) => versions.includes(version)))
   throw new Error(`Transformação incompleta: ${month}`);
-const release = await readJson<{ url: string }>(join(root, "sqlite/.monthly", month + ".release.json"));
+const release = await readJson<{ url: string }>(join(root, "data/sqlite/.monthly", month + ".release.json"));
 const snapshot = await snapshotStamp(source);
 
 const tmp = join(root, "tmp");

@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
-import { nativeInsert, type layouts } from "./cnpj-layout.ts";
-import { archiveTable } from "./cnpj-inventory.ts";
-import { childUsage, event, phase, startTask } from "./cnpj-log.ts";
+import { nativeInsert, type layouts } from "../core/layout.ts";
+import { archiveTable } from "../core/inventory.ts";
+import { childUsage, event, phase, startTask } from "../core/log.ts";
 
 startTask("base:importar:arquivos");
 const [binary, source, target] = Bun.argv.slice(2);

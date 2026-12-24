@@ -15,8 +15,8 @@ while (( $# )); do
   esac
 done
 case "$name" in
-  autocomplete) bash lib/prepare-autocomplete.sh ;;
-  ativos|inativos) bun lib/check-autocomplete-assets.ts "$name" ;;
+  autocomplete) bash lib/autocomplete/prepare.sh ;;
+  ativos|inativos) bun lib/autocomplete/check-assets.ts "$name" ;;
   *) exit 2 ;;
 esac
 config="wrangler.$name.jsonc"

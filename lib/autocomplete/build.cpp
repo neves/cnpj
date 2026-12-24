@@ -1,4 +1,4 @@
-// g++ -std=c++20 -O3 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3
+// g++ -std=c++20 -O3 -fopenmp lib/autocomplete/build.cpp -lsqlite3
 // -ldeflate -lyyjson -lpcre2-8 -o build-autocomplete
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <algorithm>

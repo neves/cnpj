@@ -1,11 +1,11 @@
-import { phase } from "./cnpj-log.ts";
+import { phase } from "./log.ts";
 import { constants, Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { hashBackend } from "./cnpj-native.ts";
-import { comparisonValue, layouts, logradouroTypes } from "./cnpj-layout.ts";
-import { inventory } from "./cnpj-inventory.ts";
-import { readonlyUri, snapshotFile, manifest } from "./cnpj-snapshot.ts";
+import { hashBackend } from "./native.ts";
+import { comparisonValue, layouts, logradouroTypes } from "./layout.ts";
+import { inventory } from "./inventory.ts";
+import { readonlyUri, snapshotFile, manifest } from "./snapshot.ts";
 
 type Table = keyof typeof layouts;
 const bitmapBytes = 100_000_000 / 8;

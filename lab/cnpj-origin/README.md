@@ -42,7 +42,7 @@ Para dimensionar, multiplique consultas por segundo pela fração sem cache. Com
 A partir da raiz do projeto, com os dez arquivos descompactados em uma pasta da mesma competência, execute os comandos abaixo. A configuração aceita apenas conexões locais.
 
 ```sh
-export DATA="$PWD/sqlite/2026-12"
+export DATA="$PWD/data/sqlite/2026-12"
 bun lab/cnpj-origin/server.ts "$DATA" 2026-12
 # Em outro terminal
 curl -i http://127.0.0.1:3137/v1/2026-12/00000000000191.json
@@ -57,7 +57,7 @@ CNPJ_TEST_DECEMBER="$DATA" bun test lab/cnpj-origin/server.test.ts
 # Opcional, com as saídas de lab/cnpj-json/run.sh
 bun lab/cnpj-origin/check.ts "$DATA" "$LAB"
 # Usar uma pasta nova para os índices
-bun lib/cnpj-exists-build.ts "$DATA/estabelecimentos.sqlite" tmp/origin-index
+bun lib/offline/exists-build.ts "$DATA/estabelecimentos.sqlite" tmp/origin-index
 INDEX="$PWD/tmp/origin-index" bash lab/cnpj-origin/bench.sh
 bun lab/cnpj-origin/cache-model.ts
 ```

@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
-import { logradouroTypes } from "../../lib/cnpj-layout";
+import { logradouroTypes } from "../../lib/core/layout";
 
 const domains = [
   "cnaes",
@@ -24,7 +24,7 @@ const widths: Record<string, number> = {
 type Raw = Record<string, number | string | null>;
 type Row = Record<string, string | null>;
 
-// Invert the encodings of the published SQLite snapshot (lib/cnpj-layout.ts).
+// Invert the encodings of the published SQLite snapshot (lib/core/layout.ts).
 function decode(raw: Raw): Row;
 function decode(raw: Raw | null): Row | null;
 function decode(raw: Raw | null): Row | null {

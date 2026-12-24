@@ -2,18 +2,18 @@
 //MISE description="Executa quick_check nas dez tabelas e no manifesto, sem ZIPs"
 //MISE alias="quick-check-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
-import { startTask, phase, childUsage } from "../../lib/cnpj-log.ts";
-import { checkFile } from "../../lib/cnpj-check.ts";
+import { startTask, phase, childUsage } from "../../lib/core/log.ts";
+import { checkFile } from "../../lib/release/check.ts";
 import { resolve } from "node:path";
-import { layouts } from "../../lib/cnpj-layout.ts";
-import { manifest, snapshotFile } from "../../lib/cnpj-snapshot.ts";
+import { layouts } from "../../lib/core/layout.ts";
+import { manifest, snapshotFile } from "../../lib/core/snapshot.ts";
 startTask("base:integridade", Bun.argv[2]);
 
 const [month, ...extra] = Bun.argv.slice(2);
 if (!month || extra.length || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
   throw new Error("Usage: mise run base:integridade YYYY-MM");
 
-const dir = resolve(import.meta.dir, "../../sqlite", month);
+const dir = resolve(import.meta.dir, "../../data/sqlite", month);
 const ramMiB = Number(Bun.env.CNPJ_CHECK_RAM_MIB ?? 0);
 if (!Number.isSafeInteger(ramMiB) || ramMiB < 0)
   throw new Error("CNPJ_CHECK_RAM_MIB must be a non-negative integer");
@@ -29,7 +29,7 @@ const worker =
     ? Bun.spawn(
         [
           process.execPath,
-          resolve(import.meta.dir, "../../lib/cnpj-check.ts"),
+          resolve(import.meta.dir, "../../lib/release/check.ts"),
           files.shift()!,
         ],
         { stdout: "inherit", stderr: "inherit" },

@@ -2,12 +2,12 @@ import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { createDiffSchema } from "../lib/cnpj-diff.ts";
+import { createDiffSchema } from "../lib/history/diff.ts";
 import {
   appendLargeDiff,
   openLargeHistory,
   largeTables,
-} from "../lib/cnpj-historico-grande.ts";
+} from "../lib/history/historico-grande.ts";
 
 let dir: string;
 beforeEach(async () => {

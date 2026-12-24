@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { criarClienteCnpj } from "../lib/cnpj-exists";
+import { criarClienteCnpj } from "../lib/offline/exists";
 
 import { Database } from "bun:sqlite";
-import { buildIndex } from "../lib/cnpj-exists-build";
+import { buildIndex } from "../lib/offline/exists-build";
 
 test("establishments over static HTTP ranges", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cnpj-"));
@@ -132,7 +132,7 @@ test("rejects an incorrect visible Content-Range", async () => {
 
 test("minified browser client stays below 1000 bytes", async () => {
   const build = await Bun.build({
-    entrypoints: [join(import.meta.dir, "../lib/cnpj-exists.ts")],
+    entrypoints: [join(import.meta.dir, "../lib/offline/exists.ts")],
     target: "browser",
     minify: true,
   });

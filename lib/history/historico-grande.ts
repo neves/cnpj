@@ -1,8 +1,8 @@
 import { Database, constants } from "bun:sqlite";
-import { layouts } from "./cnpj-layout.ts";
-import { keyFields } from "./cnpj-hash.ts";
-import { previousMonth } from "./cnpj-month.ts";
-import { readonlyUri } from "./cnpj-snapshot.ts";
+import { layouts } from "../core/layout.ts";
+import { keyFields } from "../core/hash.ts";
+import { previousMonth } from "../core/month.ts";
+import { readonlyUri } from "../core/snapshot.ts";
 
 export const largeTables = [
   "empresas",

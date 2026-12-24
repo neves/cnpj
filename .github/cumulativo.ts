@@ -3,13 +3,13 @@ import { constants, Database } from "bun:sqlite";
 import { mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appendDiff, historyTables } from "../lib/cnpj-historico.ts";
+import { appendDiff, historyTables } from "../lib/history/historico.ts";
 import {
   appendLargeDiff,
   type LargeTable,
   largeTables,
-} from "../lib/cnpj-historico-grande.ts";
-import { previousMonth } from "../lib/cnpj-month.ts";
+} from "../lib/history/historico-grande.ts";
+import { previousMonth } from "../lib/core/month.ts";
 import { listReleases, nextMonth, type Release } from "./rotina.ts";
 
 type Asset = { file: string; bytes: number; sha256: string };

@@ -1,7 +1,7 @@
 import { Database, constants } from "bun:sqlite";
-import { compareTable, createDiffSchema } from "./cnpj-diff.ts";
-import { previousMonth } from "./cnpj-month.ts";
-import { readonlyUri } from "./cnpj-snapshot.ts";
+import { compareTable, createDiffSchema } from "./diff.ts";
+import { previousMonth } from "../core/month.ts";
+import { readonlyUri } from "../core/snapshot.ts";
 
 export const historyTables = [
   "paises",

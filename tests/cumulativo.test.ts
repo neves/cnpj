@@ -3,9 +3,9 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { chmod, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { createDiffSchema } from "../lib/cnpj-diff.ts";
-import { createHistory, historyTables } from "../lib/cnpj-historico.ts";
-import { largeTables, openLargeHistory } from "../lib/cnpj-historico-grande.ts";
+import { createDiffSchema } from "../lib/history/diff.ts";
+import { createHistory, historyTables } from "../lib/history/historico.ts";
+import { largeTables, openLargeHistory } from "../lib/history/historico-grande.ts";
 
 test("publica cinco históricos com dois meses pendentes e três partes de estabelecimentos", async () => {
   const dir = await mkdtemp(tmpdir() + "/cnpj-fixture-");

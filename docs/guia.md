@@ -29,7 +29,7 @@ mise run mes:status 2025-03
 mise run mes:processar 2025-03 --sem-publicar
 ```
 
-Use a competência no formato `YYYY-MM`. `mes:status` consulta o progresso local. `mes:processar` prepara ou reaproveita as bases do mês informado e do anterior, valida a carga e grava o comparativo em `sqlite/YYYY-MM/diff.sqlite`. Repita o mesmo comando para retomar uma execução interrompida.
+Use a competência no formato `YYYY-MM`. `mes:status` consulta o progresso local. `mes:processar` prepara ou reaproveita as bases do mês informado e do anterior, valida a carga e grava o comparativo em `data/sqlite/YYYY-MM/diff.sqlite`. Repita o mesmo comando para retomar uma execução interrompida.
 
 Depois de validar o comparativo, o fluxo remove os ZIPs usados nas cargas que preparou. Defina `CNPJ_KEEP_ZIPS=1` desde o início para conservá-los. Sem `--sem-publicar`, o fluxo publica a competência no GitHub ao concluir.
 
@@ -43,19 +43,19 @@ mise run base:validar tmp/zips/2025-03
 mise run mes:comparar 2025-03
 ```
 
-A importação transforma os dados e grava cada tabela em seu próprio arquivo em `sqlite/2025-03/`. O manifesto `_cnpj_import.sqlite` registra o inventário e o progresso por ZIP. Mantenha os mesmos arquivos para retomar a carga. Para validar todos os valores, use `mise run base:validar --full tmp/zips/2025-03`. Para verificar a estrutura dos bancos sem os ZIPs, use `mise run base:integridade 2025-03`.
+A importação transforma os dados e grava cada tabela em seu próprio arquivo em `data/sqlite/2025-03/`. O manifesto `_cnpj_import.sqlite` registra o inventário e o progresso por ZIP. Mantenha os mesmos arquivos para retomar a carga. Para validar todos os valores, use `mise run base:validar --full tmp/zips/2025-03`. Para verificar a estrutura dos bancos sem os ZIPs, use `mise run base:integridade 2025-03`.
 
 `mes:comparar 2025-03` requer também a base de fevereiro, com o mesmo conjunto de nomes de ZIPs no manifesto. Consulte a visão `resumo` de `diff.sqlite` para ver as contagens por tabela e operação. Nas tabelas do diff, `evento` indica exclusão (0), inclusão (1), versão anterior (2) ou versão nova (3). As versões de uma alteração compartilham o mesmo `mudanca_id` dentro da chave de origem.
 
-Quando a base tem um `cnpj.bitmap`, use `mise run raizes:consultar sqlite/2025-03/cnpj.bitmap 12345678` para verificar a presença de uma raiz numérica.
+Quando a base tem um `cnpj.bitmap`, use `mise run raizes:consultar data/sqlite/2025-03/cnpj.bitmap 12345678` para verificar a presença de uma raiz numérica.
 
-Em novas cargas de `estabelecimentos`, um CNAE secundário de sete dígitos é armazenado como inteiro. Use `printf('%07d', cnae_fiscal_secundaria)` nos valores inteiros para recuperar o código com zeros à esquerda. Listas continuam como texto. `tipo_logradouro` usa a posição no [dicionário `logradouroTypes`](../lib/cnpj-layout.ts) como código inteiro, começando por `0` para `RUA` e `1` para `AVENIDA`. Os valores fora do dicionário preservam a grafia original.
+Em novas cargas de `estabelecimentos`, um CNAE secundário de sete dígitos é armazenado como inteiro. Use `printf('%07d', cnae_fiscal_secundaria)` nos valores inteiros para recuperar o código com zeros à esquerda. Listas continuam como texto. `tipo_logradouro` usa a posição no [dicionário `logradouroTypes`](../lib/core/layout.ts) como código inteiro, começando por `0` para `RUA` e `1` para `AVENIDA`. Os valores fora do dicionário preservam a grafia original.
 
 > **Dezembro de 2024.** A ausência da partição 3 de estabelecimentos é intencional. O `Estabelecimentos3.zip` disponível contém dados de outubro (`D41012`). Exclua esse arquivo da pasta usada para uma nova carga de dezembro.
 
 ## Histórico de países, municípios, CNAEs, motivos, naturezas jurídicas e qualificações
 
-Execute `mise run historico` com `gh` autenticado, `sha256sum` e `zstd` para gerar `diffs/historico.sqlite`. A tarefa percorre os releases mensais consecutivos e reutiliza os downloads de `tmp/historico/` após conferir o SHA-256. Reserve espaço para os diffs compactados e para descompactar um SQLite por vez. O arquivo final só é substituído ao concluir a série.
+Execute `mise run historico` com `gh` autenticado, `sha256sum` e `zstd` para gerar `data/diffs/historico.sqlite`. A tarefa percorre os releases mensais consecutivos e reutiliza os downloads de `tmp/historico/` após conferir o SHA-256. Reserve espaço para os diffs compactados e para descompactar um SQLite por vez. O arquivo final só é substituído ao concluir a série.
 
 Para cada tabela, a tarefa usa o diff específico ou o diff geral do mês. Quando não há diff publicado, como em dezembro de 2024, compara as duas bases mensais da tabela. Em `competencias`, cada par de `atual` e `tabela` registra a origem de uma comparação, inclusive nos meses sem mudanças.
 
@@ -84,14 +84,14 @@ Execute `mise run historico-grandes` para gerar um SQLite por tabela, na ordem a
 
 | Arquivo | Eventos | Uma linha por mudança |
 | --- | --- | --- |
-| `diffs/empresas_historico.sqlite` | `empresas_historico` | `empresas_modificacoes` |
-| `diffs/simples_historico.sqlite` | `simples_historico` | `simples_modificacoes` |
-| `diffs/socios_historico.sqlite` | `socios_historico` | `socios_modificacoes` |
-| `diffs/estabelecimentos_historico.sqlite` | `estabelecimentos_historico` | `estabelecimentos_modificacoes` |
+| `data/diffs/empresas_historico.sqlite` | `empresas_historico` | `empresas_modificacoes` |
+| `data/diffs/simples_historico.sqlite` | `simples_historico` | `simples_modificacoes` |
+| `data/diffs/socios_historico.sqlite` | `socios_historico` | `socios_modificacoes` |
+| `data/diffs/estabelecimentos_historico.sqlite` | `estabelecimentos_historico` | `estabelecimentos_modificacoes` |
 
-A tarefa usa os mesmos downloads verificados de `tmp/historico/`. Os diffs gerais são descompactados uma vez por execução em um diretório temporário de `$XDG_CACHE_HOME/cnpj/` (por padrão, `~/.cache/cnpj/`). A tarefa remove esse diretório ao terminar. Os bancos em construção ficam em `diffs/` até a verificação. Cada SQLite substitui a versão anterior só depois de concluir e verificar a tabela. Uma falha interrompe a sequência e mantém os históricos já concluídos.
+A tarefa usa os mesmos downloads verificados de `tmp/historico/`. Os diffs gerais são descompactados uma vez por execução em um diretório temporário de `$XDG_CACHE_HOME/cnpj/` (por padrão, `~/.cache/cnpj/`). A tarefa remove esse diretório ao terminar. Os bancos em construção ficam em `data/diffs/` até a verificação. Cada SQLite substitui a versão anterior só depois de concluir e verificar a tabela. Uma falha interrompe a sequência e mantém os históricos já concluídos.
 
-Sem anexo publicado, a tarefa procura a tabela concluída em `sqlite/YYYY-MM/diff.sqlite`. Se necessário, compara os arquivos locais `sqlite/YYYY-MM/<tabela>.sqlite` dos dois meses. Em dezembro de 2024, o diff local contém empresas, Simples e estabelecimentos. Para sócios, mantenha as bases de novembro e dezembro de 2024 disponíveis. A tarefa reutiliza a comparação local em `tmp/historico/` enquanto os tamanhos e datas de modificação das bases e do diff forem os mesmos.
+Sem anexo publicado, a tarefa procura a tabela concluída em `data/sqlite/YYYY-MM/diff.sqlite`. Se necessário, compara os arquivos locais `data/sqlite/YYYY-MM/<tabela>.sqlite` dos dois meses. Em dezembro de 2024, o diff local contém empresas, Simples e estabelecimentos. Para sócios, mantenha as bases de novembro e dezembro de 2024 disponíveis. A tarefa reutiliza a comparação local em `tmp/historico/` enquanto os tamanhos e datas de modificação das bases e do diff forem os mesmos.
 
 **Cobertura parcial de estabelecimentos.** A ausência da partição 3 em dezembro de 2024 pode gerar exclusões aparentes nesse mês e inclusões aparentes em janeiro de 2025. Os eventos originais ficam preservados. A coluna `cobertura` sinaliza os dois meses em `competencias` e `estabelecimentos_modificacoes`. Sem o diff dessas competências, a tarefa interrompe a geração de estabelecimentos.
 
@@ -119,7 +119,7 @@ ORDER BY cnpj_basico;
 ## Publicar e arquivar
 
 - `mise run mes:publicar 2025-03` publica a base finalizada na tag `cnpj-2025-03` e verifica os anexos por SHA-256. Inclui o bitmap quando disponível e o diff quando concluído. Use `--preparar` para gerar os anexos localmente. Se a tag já tem um release publicado, a tarefa o reaproveita sem enviar novos anexos.
-- `mise run mes:compactar 2025-03` grava uma cópia Zstd em `sqlite/compressed/2025-03/` e **remove a pasta original** após verificar a cópia. Use o comando quando a base já tiver sido usada no diff do mês seguinte.
+- `mise run mes:compactar 2025-03` grava uma cópia Zstd em `data/sqlite/compressed/2025-03/` e **remove a pasta original** após verificar a cópia. Use o comando quando a base já tiver sido usada no diff do mês seguinte.
 
 ## Executar pelo GitHub Actions
 
@@ -184,6 +184,6 @@ O diff é anexado como SQLite e deve ter menos de 2 GiB. Se o release já tiver 
 
 - [Cadastro Nacional da Pessoa Jurídica no Portal Brasileiro de Dados Abertos](https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj)
 - [Espelho Casa dos Dados](https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos/) usado pelo fluxo mensal. Para trocar o espelho, configure `CNPJ_MIRROR_URL`.
-- [Layout dos CSVs da Receita Federal](cnpj-metadados.pdf) e [conversões aplicadas na importação](../lib/cnpj-layout.ts).
+- [Layout dos CSVs da Receita Federal](cnpj-metadados.pdf) e [conversões aplicadas na importação](../lib/core/layout.ts).
 - [Chave de estabelecimentos e impacto no diff](adr/0001-chave-de-estabelecimentos.md).
 - [Medições do fluxo mensal](desempenho-2025-02.md) e [benchmark da carga de estabelecimentos](benchmark-estabelecimentos-2025-03.md). Os logs locais registram as durações em `tmp/logs/<run>.jsonl` no campo `elapsedMs`.

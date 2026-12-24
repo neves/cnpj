@@ -21,7 +21,7 @@ Confira os [pré-requisitos](docs/guia.md#começar) e substitua `2025-03` pelo m
 mise run mes:processar 2025-03 --sem-publicar
 ```
 
-O comando compara o mês informado com o anterior e salva o resultado em `sqlite/2025-03/diff.sqlite`. Para manter os ZIPs após a validação, defina `CNPJ_KEEP_ZIPS=1` antes de iniciar.
+O comando compara o mês informado com o anterior e salva o resultado em `data/sqlite/2025-03/diff.sqlite`. Para manter os ZIPs após a validação, defina `CNPJ_KEEP_ZIPS=1` antes de iniciar.
 
 Consulte o [guia de uso](docs/guia.md) para importar ZIPs locais, consultar históricos e publicar bases.
 
@@ -37,13 +37,13 @@ const dados = await buscarCnpj("00.000.000/0001-91");
 
 ### Gerar, validar e publicar
 
-Use C++20, OpenMP, SQLite com JSON, yyjson, PCRE2 de 8 bits e libdeflate. Os bancos da competência ficam em `sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 16 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
+Use C++20, OpenMP, SQLite com JSON, yyjson, PCRE2 de 8 bits e libdeflate. Os bancos da competência ficam em `data/sqlite/YYYY-MM`. O destino precisa ser novo. Reserve cerca de 16 GB livres e mantenha o projeto cnpj-client ao lado deste repositório.
 
 ```sh
 (cd ../cnpj-client && bun install --frozen-lockfile && bun run build)
 mise run autocomplete:gerar 2026-12
 # Ajuste as competências em wrangler.{ativos,inativos,autocomplete}.jsonc.
-mise run autocomplete:validar sqlite/2026-12
+mise run autocomplete:validar data/sqlite/2026-12
 mise run deploy --base ativos
 mise run deploy --base inativos
 mise run deploy
@@ -76,15 +76,15 @@ A validação descomprimiu todos os 20 mil arquivos e conferiu o conteúdo biná
 O pacote `cnpj-2026-12.cnpj` contém os quatro índices numéricos de uma competência. Instale uma vez em um diretório novo. Depois, as consultas usam apenas os arquivos locais.
 
 ```sh
-bun lib/cnpj-offline.ts instalar exports/cnpj-2026-12.cnpj dados/2026-12
-bun lib/cnpj-offline.ts consultar dados/2026-12 00000000000191
-bun lib/cnpj-offline.ts consultar dados/2026-12 000000000002 --ativas
+bun lib/offline/offline.ts instalar data/exports/cnpj-2026-12.cnpj dados/2026-12
+bun lib/offline/offline.ts consultar dados/2026-12 00000000000191
+bun lib/offline/offline.ts consultar dados/2026-12 000000000002 --ativas
 ```
 
 O SDK aceita os mesmos formatos e verificadores que o cliente HTTP. Uma resposta negativa em `--ativas` pode indicar ausência ou situação diferente de 02. Consulte primeiro o índice completo se precisar distinguir os dois casos.
 
 ```ts
-import { criarClienteCnpjLocal } from "./lib/cnpj-offline";
+import { criarClienteCnpjLocal } from "./lib/offline/offline";
 const todos = criarClienteCnpjLocal("dados/2026-12");
 const ativas = criarClienteCnpjLocal("dados/2026-12", true);
 await todos.exists("00.000.000/0001-91");
@@ -94,8 +94,8 @@ await ativas.exists("000000000002");
 Para distribuir outra competência, gere os dois pares de arquivos com os comandos da próxima seção e reúna-os na mesma pasta. Se os quatro arquivos já estiverem juntos, execute apenas a segunda linha.
 
 ```sh
-cp exports/ativas-2026-12/{cnpj-ativas.bitmap,filiais-ativas.bin} exports/cnpj-2026-12/
-bun lib/cnpj-offline.ts empacotar exports/cnpj-2026-12 exports/cnpj-2026-12.cnpj
+cp data/exports/ativas-2026-12/{cnpj-ativas.bitmap,filiais-ativas.bin} data/exports/cnpj-2026-12/
+bun lib/offline/offline.ts empacotar data/exports/cnpj-2026-12 data/exports/cnpj-2026-12.cnpj
 ```
 
 O formato `CNPJBR01` guarda quatro fluxos Brotli, na ordem do bitmap completo, máscara de atividade das raízes presentes, sequências de filiais e máscara de atividade das filiais presentes. O cabeçalho tem a assinatura de oito bytes, quatro tamanhos de 32 bits em little-endian e um SHA-256 dos primeiros 24 bytes e dos fluxos. O instalador verifica a integridade antes da extração. Use pacotes de origem confiável. O limite desta versão é de 20 milhões de ordens numéricas acima de 0001. Para atualizar, instale em uma nova pasta e altere o caminho usado pelo cliente.
@@ -105,13 +105,13 @@ O formato `CNPJBR01` guarda quatro fluxos Brotli, na ordem do bitmap completo, m
 Gere os dois arquivos a partir da base mensal completa, indicando um novo diretório de saída.
 
 ```sh
-bun lib/cnpj-exists-build.ts sqlite/2026-12/estabelecimentos.sqlite exports/cnpj-2026-12
+bun lib/offline/exists-build.ts data/sqlite/2026-12/estabelecimentos.sqlite data/exports/cnpj-2026-12
 ```
 
 Publique `cnpj.bitmap` e `filiais.bin` juntos na mesma pasta versionada, sem redirecionamento nem compressão HTTP. Use um servidor estático que responda a Range com status 206. Para acesso entre origens, permita a origem via CORS. O cliente valida o intervalo de bytes em Content-Range quando o navegador expõe esse cabeçalho, que pode ficar oculto no GitHub Pages.
 
 ```ts
-import { criarClienteCnpj } from "./lib/cnpj-exists";
+import { criarClienteCnpj } from "./lib/offline/exists";
 const cliente = criarClienteCnpj("/cnpj-2026-12/cnpj.bitmap");
 await cliente.exists("00.000.000/0001-91");
 await cliente.exists("000000000002");
@@ -120,7 +120,7 @@ await cliente.exists("000000000002");
 Para consultar apenas estabelecimentos ativos, gere o par em outro diretório e use a URL do bitmap de ativos.
 
 ```sh
-bun lib/cnpj-exists-build.ts sqlite/2026-12/estabelecimentos.sqlite exports/ativas-2026-12 --ativas
+bun lib/offline/exists-build.ts data/sqlite/2026-12/estabelecimentos.sqlite data/exports/ativas-2026-12 --ativas
 ```
 
 Publique `cnpj-ativas.bitmap` e `filiais-ativas.bin` juntos. Eles podem coexistir com o par completo na mesma pasta. O cliente seleciona automaticamente o arquivo de filiais correspondente. O filtro usa a situação cadastral `02` de cada estabelecimento, independentemente da situação da matriz. Uma resposta negativa pode indicar tanto um cadastro ausente quanto um cadastro sem situação ativa.
@@ -139,9 +139,29 @@ O gerador conta e ignora ordens alfanuméricas (`skipped`). O cliente rejeita es
 
 ### Bitmaps públicos por situação
 
-Execute `bun lib/cnpj-bitmaps.ts exports/cnpj-2026-12` com os índices
+Execute `bun lib/offline/bitmaps.ts data/exports/cnpj-2026-12` com os índices
 completo e ativo do mesmo mês. Para a ordem 0001, o comando gera
 `ativas.bitmap` e `inativas.bitmap` (presentes menos ativas). O comando também gera
 `ativas-filiais.bin` e `inativas-filiais.bin` para ordens numéricas de 0002 a 9999.
 Publique os quatro no bucket cnpj sem compressão HTTP e invalide as quatro URLs no CDN a cada
 substituição. Preserve os índices originais para o pacote offline.
+
+## Organização do repositório
+
+| Diretório | Conteúdo |
+| --- | --- |
+| [mise-tasks](mise-tasks/) | Comandos de importação, validação e publicação |
+| [lib/core](lib/core/) | Layout das tabelas, bases mensais, hashes e logs |
+| [lib/import](lib/import/) | Leitura de ZIPs, carga, transformação e scripts SQL |
+| [lib/history](lib/history/) | Comparação entre meses e histórico acumulado |
+| [lib/release](lib/release/) | Verificação, compactação e publicação de bases |
+| [lib/offline](lib/offline/) | Índices de existência, bitmaps e cliente local |
+| [lib/municipios](lib/municipios/) | Mapa de municípios e scripts de atualização |
+| [lib/autocomplete](lib/autocomplete/) | Geração dos arquivos, validação e aquecimento do cache |
+| [apps/explorer](apps/explorer/) | Aplicação web para consultar as bases |
+| [tests](tests/) | Testes automatizados |
+| [docs](docs/) | Guias, formatos e benchmarks |
+| [docs/reports](docs/reports/) | Resultados de análises e importações anteriores |
+| [lab](lab/) | Experimentos e scripts históricos, incluindo conversores CSV, downloads e infraestrutura |
+
+Execute os comandos do projeto na raiz. Os diretórios locais `tmp/`, `data/sqlite/`, `data/diffs/` e `data/exports/` guardam dados de trabalho e resultados gerados.

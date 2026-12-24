@@ -2,8 +2,8 @@
 # Run from the repository root. All source databases are opened read-only.
 set -euo pipefail
 snapshot=${1:-tmp/json-lab-202612}
-history=${2:-diffs}
-dest=${3:-reports/frequencia-2026-12}
+history=${2:-data/diffs}
+dest=${3:-docs/reports/frequencia-2026-12}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 g++ -O3 -std=c++17 -Wall -Wextra lab/frequencia/scan.cpp -lsqlite3 -o "$work/scan"

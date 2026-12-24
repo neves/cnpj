@@ -4,9 +4,9 @@ import { copyFile, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { layouts } from "../lib/cnpj-layout.ts";
-import { openSnapshot } from "../lib/cnpj-snapshot.ts";
-import { transformFiles, transformSnapshot } from "../lib/cnpj-transform.ts";
+import { layouts } from "../lib/core/layout.ts";
+import { openSnapshot } from "../lib/core/snapshot.ts";
+import { transformFiles, transformSnapshot } from "../lib/import/transform.ts";
 
 test("transforma chaves e mantém a versão mais completa de cada empresa", async () => {
   const directory = await mkdtemp(join(tmpdir(), "cnpj-transform-"));
@@ -68,7 +68,7 @@ test("duplicate groups keep the earliest top score and reject missing roots with
   try {
     using db = await openSnapshot(directory, Object.keys(layouts), true);
     db.exec(
-      await Bun.file(join(import.meta.dir, "../lib/cnpj-schema.sql")).text(),
+      await Bun.file(join(import.meta.dir, "../lib/import/schema.sql")).text(),
     );
     db.exec(`INSERT INTO empresas.empresas(cnpj_basico,razao_social,porte_empresa) VALUES
       (NULL,'one',''), (NULL,'two',''), ('','one',''), ('','two',''),
@@ -117,7 +117,7 @@ test("v7 migration retains the original audit and drops the secondary company in
   try {
     using db = await openSnapshot(directory, Object.keys(layouts), true);
     db.exec(
-      await Bun.file(join(import.meta.dir, "../lib/cnpj-schema.sql")).text(),
+      await Bun.file(join(import.meta.dir, "../lib/import/schema.sql")).text(),
     );
     db.exec(`INSERT INTO empresas(cnpj_basico,razao_social) VALUES (2,'old'),(1,'one');
       INSERT INTO empresas(cnpj_basico,razao_social,porte_empresa) VALUES (2,'new',1)`);
@@ -162,7 +162,7 @@ test("file rebuild rolls back conflicts and resumes between the two renames", as
   const directory = await mkdtemp(join(tmpdir(), "cnpj-publish-"));
   const path = (table: string) => join(directory, table + ".sqlite");
   const schema = await Bun.file(
-    join(import.meta.dir, "../lib/cnpj-schema.sql"),
+    join(import.meta.dir, "../lib/import/schema.sql"),
   ).text();
   try {
     {
@@ -289,7 +289,7 @@ test("an archive-copy approval applies only to the verified source pair", async 
     let pair: (number | string | null)[][];
     {
       using db = await openSnapshot(directory, Object.keys(layouts), true);
-      db.exec(await Bun.file(join(import.meta.dir, "../lib/cnpj-schema.sql")).text());
+      db.exec(await Bun.file(join(import.meta.dir, "../lib/import/schema.sql")).text());
       db.exec(`
         INSERT INTO _cnpj_import(archive,id,member,size,crc,rows,offset,done)
           VALUES ('Estabelecimentos2.zip',0,'current',1,0,1,1,1),

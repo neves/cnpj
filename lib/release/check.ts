@@ -8,8 +8,8 @@ import {
   statSync,
 } from "node:fs";
 import { basename, join } from "node:path";
-import { event, phase, startTask } from "./cnpj-log.ts";
-import { quickCheck } from "./cnpj-snapshot.ts";
+import { event, phase, startTask } from "../core/log.ts";
+import { quickCheck } from "../core/snapshot.ts";
 
 const MiB = 1024 ** 2;
 const signature = (path: string) => {

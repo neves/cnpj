@@ -4,7 +4,7 @@
 //USAGE arg "<bitmap>" help="Caminho de cnpj.bitmap"
 //USAGE arg "<cnpj>" help="Raiz ou CNPJ com 8 ou 14 dígitos, com ou sem pontuação"
 
-import { startTask, phase } from "../../lib/cnpj-log.ts";
+import { startTask, phase } from "../../lib/core/log.ts";
 
 startTask("raizes:consultar");
 const usage =

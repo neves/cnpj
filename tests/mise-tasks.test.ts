@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { symlink, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { layouts } from "../lib/cnpj-layout.ts";
+import { layouts } from "../lib/core/layout.ts";
 
 test("Mise orienta a carga manual, consulta de raízes e arquivamento", async () => {
   const project = await mkdtemp(join(tmpdir(), "cnpj-tasks-"));
@@ -55,11 +55,11 @@ test("Mise orienta a carga manual, consulta de raízes e arquivamento", async ()
     );
     run("raizes:exportar-txt", current);
     expect(
-      await Bun.file(join(project, "exports/cnpj-basico-2024-12.txt")).text(),
+      await Bun.file(join(project, "data/exports/cnpj-basico-2024-12.txt")).text(),
     ).toBe("00000001\n");
     run("raizes:gerar-bitmap", current);
     expect(
-      run("raizes:consultar", "sqlite/2024-12/cnpj.bitmap", "00000001"),
+      run("raizes:consultar", "data/sqlite/2024-12/cnpj.bitmap", "00000001"),
     ).toContain("PRESENTE");
     const releaseDir = run("mes:publicar", current, "--preparar").trim().split("\n").at(-1)!;
     const release = await Bun.file(join(releaseDir, "manifest.json")).json();
@@ -80,7 +80,7 @@ esac
 `);
     const mock = Bun.spawnSync(["chmod", "+x", join(fakeBin, "gh")]);
     expect(mock.exitCode).toBe(0);
-    const upload = Bun.spawnSync(["bun", join(project, "lib/cnpj-release.ts"), current], {
+    const upload = Bun.spawnSync(["bun", join(project, "lib/release/release.ts"), current], {
       cwd: project,
       env: { ...Bun.env, PATH: fakeBin + ":" + Bun.env.PATH, CNPJ_NATIVE_HASH: "0",
         CNPJ_LOG: "1", CNPJ_LOG_FILE: releaseLog },
@@ -99,7 +99,7 @@ esac
     }));
     {
       using db = new Database(
-        join(project, "sqlite/2024-12/_cnpj_import.sqlite"),
+        join(project, "data/sqlite/2024-12/_cnpj_import.sqlite"),
       );
       db.exec(
         "UPDATE _cnpj_import SET archive='Estabelecimentos3.zip',member='F.K03200Y3.D41012.ESTABELE' WHERE archive='estabelecimentos.zip'",

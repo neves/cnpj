@@ -46,7 +46,7 @@ lab="$PWD/lab/autocomplete-assets"
 work=$(mktemp -d "$PWD/tmp/autocomplete-assets.XXXXXX")
 g++ -O3 -std=c++17 -fopenmp "$lab/sample.cpp" -ldeflate -lyyjson -o "$work/sample"
 g++ -O3 -std=c++17 "$lab/repack.cpp" -ldeflate -o "$work/repack"
-"$work/sample" exports/autocomplete-2026-12 "$work"
+"$work/sample" data/exports/autocomplete-2026-12 "$work"
 cd "$work"
 base=(12-gzip 7-gzip bitmap-gzip prefix-gzip columns-gzip inline-gzip split-gzip splitdelta-gzip delta-gzip cep-gzip)
 br=(columns-6 columns-9 split-6 delta-6 delta-9 delta-11)

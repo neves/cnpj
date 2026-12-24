@@ -3,10 +3,10 @@
 //MISE alias="monthly-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 //USAGE flag "--sem-publicar" help="Conclui o fluxo local sem enviar um release ao GitHub"
-import { startTask, phase, childUsage, event } from "../../lib/cnpj-log.ts";
-import { checkZips, goodZip } from "../../lib/cnpj-archive.ts";
-import { indexedRowCount } from "../../lib/cnpj-hash.ts";
-import { quickCheck } from "../../lib/cnpj-snapshot.ts";
+import { startTask, phase, childUsage, event } from "../../lib/core/log.ts";
+import { checkZips, goodZip } from "../../lib/release/archive.ts";
+import { indexedRowCount } from "../../lib/core/hash.ts";
+import { quickCheck } from "../../lib/core/snapshot.ts";
 import {
   type ValidationReceipt,
   type DiffReceipt,
@@ -15,8 +15,8 @@ import {
   snapshotFiles,
   snapshotStamp,
   stamp,
-} from "../../lib/cnpj-month.ts";
-import { layouts } from "../../lib/cnpj-layout.ts";
+} from "../../lib/core/month.ts";
+import { layouts } from "../../lib/core/layout.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -26,7 +26,7 @@ import { createInterface } from "node:readline";
 
 const root = resolve(import.meta.dir, "../..");
 const tasks = join(root, "mise-tasks");
-const stateDir = join(root, "sqlite/.monthly");
+const stateDir = join(root, "data/sqlite/.monthly");
 const mirror = (
   Bun.env.CNPJ_MIRROR_URL ??
   "https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos"
@@ -42,7 +42,7 @@ function run(args: string[], cwd = root, input?: string) {
     stdin: input === undefined ? "ignore" : Buffer.from(input),
     env: {
       ...Bun.env,
-      SQLITE_TMPDIR: Bun.env.SQLITE_TMPDIR ?? join(root, "sqlite"),
+      SQLITE_TMPDIR: Bun.env.SQLITE_TMPDIR ?? join(root, "data/sqlite"),
     },
     stdout: "inherit",
     stderr: "inherit",
@@ -60,7 +60,7 @@ async function saveJson(path: string, data: unknown) {
   await Bun.write(temporary, JSON.stringify(data));
   await rename(temporary, path);
 }
-const database = (month: string) => join(root, "sqlite", month);
+const database = (month: string) => join(root, "data/sqlite", month);
 function open(path: string) {
   return new Database(path, { readonly: true });
 }
@@ -243,7 +243,7 @@ async function prepare(month: string, baseline = false) {
       try {
         for (const table of [...tables].sort())
           writer.exec(`ATTACH '${join(dir, `${table}.sqlite`)}' AS ${table}`);
-        writer.exec(await Bun.file(join(root, "lib/cnpj-indexes.sql")).text());
+        writer.exec(await Bun.file(join(root, "lib/import/indexes.sql")).text());
       } finally {
         writer.close();
       }
@@ -397,7 +397,7 @@ if (!locked) {
     {
       env: {
         ...Bun.env,
-        SQLITE_TMPDIR: Bun.env.SQLITE_TMPDIR ?? join(root, "sqlite"),
+        SQLITE_TMPDIR: Bun.env.SQLITE_TMPDIR ?? join(root, "data/sqlite"),
       },
       stdio: ["ignore", "pipe", "pipe"],
     },

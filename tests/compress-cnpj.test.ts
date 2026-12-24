@@ -5,14 +5,14 @@ import { join } from "node:path";
 
 async function fixture(run: (root: string, src: string, dest: string) => Promise<void>) {
   const root = await mkdtemp(join(tmpdir(), "cnpj-compress-"));
-  const src = join(root, "sqlite/2023-09");
+  const src = join(root, "data/sqlite/2023-09");
   try {
     await symlink(join(import.meta.dir,"../lib"),join(root,"lib"),"dir");
     await mkdir(join(src, ".diff-index"), { recursive: true });
     await mkdir(join(root, "mise-tasks/mes"), { recursive: true });
     await copyFile(join(import.meta.dir, "../mise-tasks/mes/compactar"), join(root, "mise-tasks/mes/compactar"));
     await writeFile(join(src, "empresas.sqlite"), "empresa".repeat(1000));
-    await run(root, src, join(root, "sqlite/compressed/2023-09"));
+    await run(root, src, join(root, "data/sqlite/compressed/2023-09"));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -33,7 +33,7 @@ test("archives each file, including hidden paths, before removing the month", ()
     expect(result.stdout.toString()).toContain("Zstd level 12");
     expect(result.stdout.toString()).toContain("Verified 3 files");
     expect(result.stdout.toString()).toContain("% saved");
-    expect(await readdir(join(root, "sqlite"))).not.toContain("2023-09");
+    expect(await readdir(join(root, "data/sqlite"))).not.toContain("2023-09");
     for (const [file, expected] of [
       ["empresas.sqlite", "empresa".repeat(1000)],
       [".diff-index/a b.sqlite", "index"],
@@ -66,20 +66,20 @@ exec "${zstd}" "$@"
     const result = compress(root, root + ":" + Bun.env.PATH);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout.toString()).toContain("Verifying");
-    expect(await readdir(join(root, "sqlite/compressed"))).toEqual([]);
+    expect(await readdir(join(root, "data/sqlite/compressed"))).toEqual([]);
     expect(await Bun.file(join(src, "empresas.sqlite")).text()).toBe("empresa".repeat(1000));
   }));
 
 test("a new file during compression prevents removal of the entire month", () =>
   fixture(async (root, src) => {
     await writeFile(join(root, "zstd"), `#!/bin/bash
-touch sqlite/2023-09/new
+touch data/sqlite/2023-09/new
 exec "${Bun.which("zstd")}" "$@"
 `, { mode: 0o755 });
     const result = compress(root, root + ":" + Bun.env.PATH);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr.toString()).toContain("Source changed");
-    expect(await readdir(join(root, "sqlite/compressed"))).toEqual([]);
+    expect(await readdir(join(root, "data/sqlite/compressed"))).toEqual([]);
     expect(await Bun.file(join(src, "empresas.sqlite")).exists()).toBe(true);
     expect(await Bun.file(join(src, "new")).exists()).toBe(true);
   }));

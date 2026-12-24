@@ -4,14 +4,14 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 [[ $1 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || exit 2
-mkdir -p tmp exports
+mkdir -p tmp data/exports
 bin=$(mktemp tmp/autocomplete.XXXXXX)
 trap 'rm -f "$bin"' EXIT
-g++ -O3 -std=c++20 -fopenmp lib/cnpj-autocomplete-build.cpp -lsqlite3 -ldeflate -lyyjson -lpcre2-8 -o "$bin"
-"$bin" "sqlite/$1" "exports/ativos-$1"
-"$bin" --inativos "sqlite/$1" "exports/inativos-$1"
-site="exports/autocomplete-$1/assets"
+g++ -O3 -std=c++20 -fopenmp lib/autocomplete/build.cpp -lsqlite3 -ldeflate -lyyjson -lpcre2-8 -o "$bin"
+"$bin" "data/sqlite/$1" "data/exports/ativos-$1"
+"$bin" --inativos "data/sqlite/$1" "data/exports/inativos-$1"
+site="data/exports/autocomplete-$1/assets"
 mkdir -p "$site"
-bash lib/export-autocomplete-dictionaries.sh "sqlite/$1" "$site"
-cp "exports/ativos-$1/assets/_headers" "$site/"
-touch "exports/ativos-$1/.warm-pending" "exports/inativos-$1/.warm-pending"
+bash lib/autocomplete/export-dictionaries.sh "data/sqlite/$1" "$site"
+cp "data/exports/ativos-$1/assets/_headers" "$site/"
+touch "data/exports/ativos-$1/.warm-pending" "data/exports/inativos-$1/.warm-pending"

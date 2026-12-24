@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { layouts } from "./cnpj-layout.ts";
+import { layouts } from "./layout.ts";
 type Table = keyof typeof layouts;
 
 export function archiveTable(archive: string): keyof typeof layouts {

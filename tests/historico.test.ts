@@ -7,7 +7,7 @@ import {
   createHistory,
   diffSnapshots,
   historyTables,
-} from "../lib/cnpj-historico.ts";
+} from "../lib/history/historico.ts";
 
 let dir: string;
 beforeEach(async () => {
