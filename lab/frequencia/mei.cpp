@@ -53,12 +53,12 @@ struct Month {
 map<string, Month> months;
 vector<Byte> state(100000000);
 void initialize(const string &dir) {
-  Query e(dir + "/empresas.sqlite", "SELECT cnpj_basico FROM empresas");
+  Query e(dir + "/empresas.sqlite", "SELECT cnpj_basico FROM empresas WHERE cnpj_basico NOT GLOB '*[^0-9]*'");
   while (e.next())
     state.at(e.num(0)) = 1;
   Query s(dir + "/simples.sqlite",
           "SELECT cnpj_basico,opcao_mei,data_opcao_mei,data_exclusao_mei FROM "
-          "simples");
+          "simples WHERE cnpj_basico NOT GLOB '*[^0-9]*'");
   while (s.next())
     state.at(s.num(0)) |= s.regime(1);
 }
@@ -87,7 +87,8 @@ void load(string path, bool hist, bool sim) {
                       : "razao_social,natureza_juridica";
   string sql = string("SELECT ") + (hist ? "mes" : "'2026-12'") +
                ",cnpj_basico,evento,mudanca_id," + fields + " FROM " + t +
-               (hist ? "_historico ORDER BY mes," : " ORDER BY ") +
+               (hist ? "_historico" : "") + " WHERE cnpj_basico NOT GLOB '*[^0-9]*' " +
+               (hist ? "ORDER BY mes," : "ORDER BY ") +
                "cnpj_basico,mudanca_id,evento";
   Query q(path, sql);
   string month;
@@ -196,9 +197,9 @@ int main(int argc, char **argv) {
   string dir = argv[1], hist = argv[2];
   initialize(dir);
   for (string t : {"empresas", "simples"}) {
-    load(hist + "/" + t + "_historico.sqlite", true, t == "simples");
+    load(hist + "/" + t + "_historico.sqlite", true, t == "simples WHERE cnpj_basico NOT GLOB '*[^0-9]*'");
     load(dir + "/diff-" + t + "-2026-11--2026-12.sqlite", false,
-         t == "simples");
+         t == "simples WHERE cnpj_basico NOT GLOB '*[^0-9]*'");
   }
   measure();
 }

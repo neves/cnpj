@@ -1,3 +1,4 @@
+import { numericCnpjPredicate } from "../../lib/core/layout.ts";
 import type initSqlJs from "sql.js";
 import type { Database } from "sql.js";
 
@@ -129,7 +130,11 @@ export function tableReader(db: Database, table: string) {
   }
   const countRows = (clause: string, terms: string[]) =>
     Number(db.exec(`SELECT COUNT(*) ${clause}`, terms)[0].values[0][0]);
-  const total = countRows(source, []);
+  const filtered = columns.includes("cnpj_basico")
+    ? numericCnpjPredicate(columns.includes("cnpj_ordem") ? "estabelecimentos" : "empresas")
+    : "1";
+  const base = `${source} WHERE ${filtered}`;
+  const total = countRows(base, []);
 
   return {
     columns,
@@ -143,8 +148,8 @@ export function tableReader(db: Database, table: string) {
           )
         : [];
       const clause = search
-        ? `${source} WHERE ${conditions.join(" OR ")}`
-        : source;
+        ? `${base} AND (${conditions.join(" OR ")})`
+        : base;
       const count = search ? countRows(clause, terms) : total;
 
       return {

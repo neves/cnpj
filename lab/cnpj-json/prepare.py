@@ -89,7 +89,9 @@ def window(first, last):
     for t in TABLES:
         rows[t] = collections.defaultdict(list)
         for row in db[t].execute(
-            f"SELECT * FROM {t} WHERE cnpj_basico BETWEEN ? AND ? ORDER BY cnpj_basico",
+            f"SELECT * FROM {t} WHERE cnpj_basico BETWEEN ? AND ? " +
+            ("AND cnpj_ordem NOT GLOB '*[^0-9]*' " if t == "estabelecimentos" else "") +
+            "ORDER BY cnpj_basico",
             (first, last),
         ):
             rows[t][row[0]].append(row)

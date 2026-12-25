@@ -47,7 +47,7 @@ for (const branch of [false, true]) {
   }
   console.log({ total, active });
 }
-assert.equal(total, 74791846);
+assert.equal(total, 74791845);
 assert.equal(active, 28951681);
 for (const branch of [false, true]) {
   const n = branch ? 42500 : 444000,
@@ -61,7 +61,7 @@ for (const branch of [false, true]) {
       j++
     ) {
       let r = i + j * n,
-        key;
+        key, excluded = false;
       if (branch) {
         const q = g(12),
           v = g(5) + 2,
@@ -69,11 +69,14 @@ for (const branch of [false, true]) {
         r = q * n + ((i + n - ((7919 * (o - 1)) % n)) % n);
         const order = o.toString(36),
           k = r * 2e6 + (+order || 10000 + o) - 2;
-        key = branches.get(k);
-        assert(branches.delete(k));
-        if (/[a-z]/.test(order)) console.log("alpha", r, order);
+        excluded = /[a-z]/.test(order);
+        if (!excluded) {
+          key = branches.get(k);
+          assert(branches.delete(k));
+        }
       } else key = index[r];
       const row = decode(g, r, branch);
+      if (excluded) continue;
       if (!row) {
         assert(!key);
         continue;

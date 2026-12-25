@@ -37,7 +37,7 @@ export function client(
   return async function lookup(input) {
     const key = input.toUpperCase();
     if (
-      !/^(?:\d{8}[A-Z0-9]{4}\d{2}|\d{2}\.\d{3}\.\d{3}\/[A-Z0-9]{4}-\d{2})$/.test(
+      !/^(?:\d{8}\d{4}\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/.test(
         key,
       )
     )

@@ -208,7 +208,7 @@ int main(int argc, char **argv) {
           }
           assert(b.pos == end && end <= K * 8 && fwrite(b.data, 1, K, f) == K);
         }
-        assert(!fclose(f) && checked == 74791846);
+        assert(!fclose(f) && checked == 74791845);
         printf("%u verified %u bytes\n", checked, N * L + M * K);
       });
 }

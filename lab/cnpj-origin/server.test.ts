@@ -8,7 +8,7 @@ const req = (key = id, method = "GET") =>
 
 test("canonical URL, version, cache and public CORS", async () => {
   const serve = handler("2026-12", (cnpj) => ({ cnpj }));
-  for (const key of [id, "00018415000273", "00000000E08G12"]) {
+  for (const key of [id, "00018415000273"]) {
     const res = serve(req(key));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=31536000");
@@ -27,6 +27,7 @@ test("invalid inputs, other versions and unsupported methods never hit SQLite", 
     req("00.000.000/0001-91"),
     req("00000000000000"),
     req("00000000e08g12"),
+    req("00000000E08G12"),
     req(id, "POST"),
     new Request(req().url + "?key=x"),
     new Request(req().url.replace("2026-12", "2026-11")),
@@ -66,7 +67,7 @@ test.skipIf(!process.env.CNPJ_TEST_DECEMBER)(
       expect(
         db.find("00018415000273")?.estabelecimento.identificador_matriz_filial,
       ).toBe("1");
-      expect(db.find("00000000E08G12")?.socios.length).toBe(41);
+      expect(db.find("00000000E08G12")).toBeNull();
       expect(db.find("23989198000183")?.socios.length).toBe(2585);
       expect(db.find("00000000000192")).toBeNull();
       expect(db.find("99999999000191")).toBeNull();

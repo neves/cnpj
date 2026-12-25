@@ -4,7 +4,7 @@ O projeto cnpj produz os dados. [cnpj-client](https://github.com/neves/cnpj-clie
 
 ## Estrutura
 
-Cada GET retorna um GZIP completo. Para raiz inteira R e ordem O em base 36, use F = (R + 7919 × (O − 1)) mod 20000 e Q = piso(R / 20000). Escreva F com cinco dígitos e separe os três primeiros como pasta. Os DVs são conferidos antes da busca. Os inteiros abaixo usam little-endian.
+Cada GET retorna um GZIP completo. Para raiz numérica R e ordem composta apenas por dígitos, interprete a ordem como O em base 36 para preservar o endereçamento do formato. Use F = (R + 7919 × (O − 1)) mod 20000 e Q = piso(R / 20000). Escreva F com cinco dígitos e separe os três primeiros como pasta. Os DVs são conferidos antes da busca. Os inteiros abaixo usam little-endian.
 
 | Posição | Conteúdo |
 |---|---|

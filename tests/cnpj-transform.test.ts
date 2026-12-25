@@ -43,7 +43,6 @@ test("transforma chaves e mantém a versão mais completa de cada empresa", asyn
     ).toEqual([
       [1, "integer", "Empresa completa"],
       [2, "integer", "Empresa estável"],
-      ["AB123456", "text", "Empresa alfanumérica"],
     ]);
     expect(
       db
@@ -76,10 +75,10 @@ test("duplicate groups keep the earliest top score and reject missing roots with
       (0,'zero',''), (0,NULL,''), (123,'unique','');`);
     expect(() => transformSnapshot(db)).toThrow("Missing empresas.cnpj_basico");
     expect(db.query("SELECT count(*) FROM empresas.empresas").values()).toEqual(
-      [[10]],
+      [[7]],
     );
     db.run("DELETE FROM empresas.empresas WHERE rowid<=4");
-    expect(transformSnapshot(db).removed).toBe(3);
+    expect(transformSnapshot(db).removed).toBe(1);
     expect(
       db
         .query(
@@ -87,8 +86,6 @@ test("duplicate groups keep the earliest top score and reject missing roots with
         )
         .values(),
     ).toEqual([
-      [5, "AB123456", 0, 6, 2],
-      [7, "AB123456", 2, 6, 2],
       [9, "0", 0, 8, 1],
     ]);
     expect(() => db.query("SELECT rowid FROM empresas.empresas")).toThrow();
@@ -101,7 +98,6 @@ test("duplicate groups keep the earliest top score and reject missing roots with
     ).toEqual([
       [0, "zero"],
       [123, "unique"],
-      ["AB123456", "first"],
     ]);
     expect(
       db.query("PRAGMA empresas.index_list(empresas)").all(),

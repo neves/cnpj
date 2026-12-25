@@ -238,7 +238,7 @@ printf 'Publicando %s\n' "$1"
         expect(
           db
             .query(
-              "select name from sqlite_schema where type='table' and name not in ('_cnpj_transform','_cnpj_removed','_cnpj_storage','_cnpj_estabelecimentos_removed')",
+              "select name from sqlite_schema where type='table' and name not in ('_cnpj_transform','_cnpj_removed','_cnpj_storage','_cnpj_estabelecimentos_removed','_cnpj_numeric_excluded')",
             )
             .all(),
         ).toEqual([{ name: path.replace(/\.sqlite$/, "") }]);

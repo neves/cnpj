@@ -3,6 +3,7 @@
 //MISE alias="monthly-cnpj"
 //USAGE arg "<mes>" help="Competência no formato YYYY-MM"
 //USAGE flag "--sem-publicar" help="Conclui o fluxo local sem enviar um release ao GitHub"
+import { inventory as snapshotInventory } from "../../lib/core/inventory.ts";
 import { startTask, phase, childUsage, event } from "../../lib/core/log.ts";
 import { checkZips, goodZip } from "../../lib/release/archive.ts";
 import { indexedRowCount } from "../../lib/core/hash.ts";
@@ -65,27 +66,10 @@ function open(path: string) {
   return new Database(path, { readonly: true });
 }
 function totals(db: Database) {
-  const result = Object.fromEntries([...tables].map((t) => [t, 0])) as Record<
-    string,
-    number
-  >;
-  for (const [archive, rows, done, size, offset] of db
-    .query("SELECT archive,rows,done,size,offset FROM _cnpj_import")
-    .values() as [string, number, number, number, number][]) {
-    if (done !== 1 || offset !== size || rows < 0)
-      throw new Error(`Incomplete import: ${archive}`);
-    const table = archive.toLowerCase().replace(/\d*\.zip$/, "");
-    result[table] += rows;
-  }
-  const transformed = db
-    .query("SELECT removed FROM _cnpj_transform WHERE version=4")
-    .get() as { removed: number } | null;
-  if (transformed) result.empresas -= transformed.removed;
-  const establishments = db
-    .query("SELECT removed FROM _cnpj_transform WHERE version=5")
-    .get() as { removed: number } | null;
-  if (establishments) result.estabelecimentos -= establishments.removed;
-  return result;
+  const { counts } = snapshotInventory(db, "main");
+  return Object.fromEntries([...tables].map((table) => [
+    table, counts.get(table as keyof typeof layouts) ?? 0,
+  ]));
 }
 async function checkBaselineCounts(
   dir: string,
@@ -230,7 +214,7 @@ async function prepare(month: string, baseline = false) {
   ) {
     using db = open(join(dir, "_cnpj_import.sqlite"));
     const transformed = db
-      .query("SELECT 1 FROM _cnpj_transform WHERE version=8")
+      .query("SELECT 1 FROM _cnpj_transform WHERE version=8 AND EXISTS (SELECT 1 FROM main.sqlite_schema WHERE name='_cnpj_numeric_excluded')")
       .get();
     if (transformed) {
       if (!verified.order0001) await validateRoots(verified);

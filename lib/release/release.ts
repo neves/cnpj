@@ -1,3 +1,4 @@
+import { numericCnpjPredicate } from "../core/layout.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -198,7 +199,8 @@ if (!archives.length || archives.some(({ done }) => done !== 1))
 const versions = ledger.query<{ version: number }, []>(
   "SELECT version FROM _cnpj_transform ORDER BY version",
 ).all().map(({ version }) => version);
-if (![5, 7, 8].every((version) => versions.includes(version)))
+if (![5, 7, 8].every((version) => versions.includes(version)) ||
+    !ledger.query("SELECT 1 FROM main.sqlite_schema WHERE name='_cnpj_numeric_excluded'").get())
   throw new Error(`Transformação incompleta: ${month}`);
 const release = await readJson<{ url: string }>(join(root, "data/sqlite/.monthly", month + ".release.json"));
 const snapshot = await snapshotStamp(source);
@@ -229,7 +231,9 @@ try {
       "SELECT tabela FROM diff_progresso",
     ).all().map(({ tabela }) => tabela));
     if (JSON.stringify(months) === JSON.stringify([[prev, month]]) &&
-        tables.every((table) => progress.has(table))) {
+        tables.every((table) => progress.has(table) && !diff.query(
+          `SELECT 1 FROM ${table} WHERE NOT (${numericCnpjPredicate(table)}) LIMIT 1`,
+        ).get())) {
       files.push(await pack(diffPath, `diff-${prev}--${month}.sqlite`, work));
       diffBase = prev;
     }

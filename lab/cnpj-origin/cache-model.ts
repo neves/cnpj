@@ -48,7 +48,7 @@ for (const skew of [0, 0.8, 0.99]) {
       const key =
         random() < skew
           ? Math.floor(random() * 10000)
-          : Math.floor(random() * 74791846);
+          : Math.floor(random() * 74791845);
       if (cache.visit(key)) hits++;
     }
     console.log({ skew, locations, hits, origin: requests - hits });

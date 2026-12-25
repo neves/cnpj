@@ -136,7 +136,7 @@ int main() {
     }
     cout << total << endl;
   }
-  assert(total == 74791846 && f.peek() == EOF);
+  assert(total == 74791845 && f.peek() == EOF);
   out.close();
   assert(out);
 }

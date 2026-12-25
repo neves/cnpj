@@ -30,7 +30,7 @@ CREATE TABLE answers (
 SELECT body FROM answers WHERE id = ?;
 ```
 
-O número completo com DV cabe na chave inteira. Valide a string de 14 dígitos antes da conversão e preserve o CNPJ com zeros no JSON. Para cobrir a única ordem alfanumérica da competência e novas chaves alfanuméricas, use uma tabela de exceções com chave textual. Este protótipo só gera a tabela numérica. O servidor padrão já aceita ordens alfanuméricas com raiz numérica.
+O número completo com DV cabe na chave inteira. Valide a string de 14 dígitos antes da conversão e preserve o CNPJ com zeros no JSON. O protótipo e o servidor usam somente chaves numéricas.
 
 - A [chave INTEGER PRIMARY KEY](https://www.sqlite.org/rowidtable.html) é o próprio identificador da árvore SQLite. Não crie um índice repetido. Na comparação com chave TEXT e WITHOUT ROWID, o gzip em páginas de 4 KiB passou de 177,01 para 241,59 MB na amostra. As duas variáveis mudam juntas. A [documentação do SQLite](https://www.sqlite.org/withoutrowid.html) explica a diferença para registros grandes.
 - Um registro gzip independente permite devolver o BLOB diretamente com Content-Type application/json, Content-Encoding gzip e Vary Accept-Encoding. Sem gzip aceito, o servidor descomprime. O leitor experimental testa o token simples gzip e identity. Para produção, trate a negociação completa de qualidade HTTP. O formato com dicionário precisa ser descomprimido no servidor. Não é um gzip autocontido.

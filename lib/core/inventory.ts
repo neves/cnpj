@@ -70,6 +70,13 @@ export function inventory(db: Database, schema: "main" | "atual") {
         (counts.get("estabelecimentos") ?? 0) - audit.removed,
       );
   }
+  if (db.query(`SELECT 1 FROM ${schema}.sqlite_schema WHERE name='_cnpj_numeric_excluded'`).get()) {
+    for (const row of db.query<{ table_name: Table; rows: number }, []>(
+      `SELECT table_name, rows FROM ${schema}._cnpj_numeric_excluded`,
+    ).all()) {
+      counts.set(row.table_name, (counts.get(row.table_name) ?? 0) - row.rows);
+    }
+  }
   if (!archives.size) throw new Error("Manifesto vazio: " + schema);
   return { archives, counts };
 }

@@ -22,12 +22,12 @@ const current = criarClienteCnpj({
   },
 });
 
-for (const id of ["00000000000191", "00000000E08G12"]) {
+for (const id of ["00000000000191"]) {
   const row = await current.buscarCnpj(id);
   assert(row);
 }
-assert.equal(calls, 2);
-console.log("Public ESM matches local build. Both C5 samples passed.");
+assert.equal(calls, 1);
+console.log("Public ESM matches local build. C5 sample passed.");
 const { buscarCnpjCompleto } = criarClienteCnpj();
 for (const [id, status, reason, date] of [
   ["00000002000180", "04", "63", "2018-10-04"],

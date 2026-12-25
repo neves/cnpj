@@ -14,9 +14,9 @@ const compact = new Uint8Array(1e8);
 const size = new Uint8Array(1e8),
   codes = new Uint32Array(1e8);
 const freq = new Map(),
-  branchKeys = new Float64Array(3315373),
-  branchLengths = new Uint8Array(3315373),
-  branchCodes = new Uint32Array(3315373);
+  branchKeys = new Float64Array(3315372),
+  branchLengths = new Uint8Array(3315372),
+  branchCodes = new Uint32Array(3315372);
 let bi = 0,
   active = 0,
   present = 0,
@@ -42,9 +42,9 @@ for (const branch of [false, true]) {
           v = get(5) + 2;
         order = v === 33 ? get(21) : Math.floor(v / 10) * 36 + (v % 10);
         root = q * n + ((i + n - ((7919 * (order - 1)) % n)) % n);
-        if (/[a-z]/.test(order.toString(36))) alpha++;
       }
       const row = decode(get, root, branch);
+      if (/[a-z]/.test(order.toString(36))) { alpha++; continue; }
       let length = pos - before,
         c = 0;
       if (!branch) unchanged[root] = length;
@@ -84,7 +84,7 @@ for (const branch of [false, true]) {
   }
   console.log({ branch, active, present, alpha });
 }
-assert.deepEqual([active, present, alpha], [28951681, 74791846, 1]);
+assert.deepEqual([active, present], [28951681, 74791845]);
 
 // Compare fixed block sizes, including the largest block's padding everywhere.
 function choose(lengths) {

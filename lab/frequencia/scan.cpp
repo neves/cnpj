@@ -206,9 +206,11 @@ struct Scan {
     // History has mes as its first column. Supply a month for the standalone
     // diff.
     const string label = snapshot ? "final" : "2026-12";
+    const string numeric = string(" WHERE cnpj_basico NOT GLOB '*[^0-9]*'") +
+        (units ? " AND cnpj_ordem NOT GLOB '*[^0-9]*'" : "");
     string sql = historical
-                     ? "SELECT * FROM " + source + " ORDER BY mes,cnpj_basico"
-                     : "SELECT '" + label + "', * FROM " + source;
+                     ? "SELECT * FROM " + source + numeric + " ORDER BY mes,cnpj_basico"
+                     : "SELECT '" + label + "', * FROM " + source + numeric;
     if (!snapshot) {
       if (!historical)
         sql += " ORDER BY cnpj_basico";
@@ -216,9 +218,9 @@ struct Scan {
         sql += ",cnpj_ordem,cnpj_dv";
       sql += ",mudanca_id,evento";
       if (partners)
-        sql = historical ? "SELECT * FROM socios_historico ORDER BY mes "
+        sql = historical ? "SELECT * FROM socios_historico" + numeric + " ORDER BY mes "
                            "DESC,cnpj_basico DESC,mudanca_id DESC,evento DESC"
-                         : "SELECT '2026-12', * FROM socios ORDER BY "
+                         : "SELECT '2026-12', * FROM socios" + numeric + " ORDER BY "
                            "cnpj_basico DESC,mudanca_id DESC,evento DESC";
     }
     Query q(file, sql);

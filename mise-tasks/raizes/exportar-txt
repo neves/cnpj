@@ -24,7 +24,7 @@ trap 'rm -f -- "$partial"' EXIT
 
 metric roots.export
 sqlite3 -init /dev/null -readonly -batch -bail -noheader -list "$source_db" \
-  "SELECT DISTINCT CASE WHEN typeof(cnpj_basico)='integer' THEN printf('%08d',cnpj_basico) ELSE cnpj_basico END FROM empresas ORDER BY cnpj_basico;" > "$partial"
+  "SELECT DISTINCT CASE WHEN typeof(cnpj_basico)='integer' THEN printf('%08d',cnpj_basico) ELSE cnpj_basico END FROM empresas WHERE cnpj_basico NOT GLOB '*[^0-9]*' ORDER BY cnpj_basico;" > "$partial"
 metric end
 metric roots.verify
 if ! awk 'length != 8 || /[^0-9]/ {exit 1}' "$partial"; then

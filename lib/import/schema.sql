@@ -10,7 +10,7 @@ SELECT count(*) = 0 OR (
 )
 FROM pragma_table_list
 WHERE schema <> 'temp' AND name NOT GLOB 'sqlite_*'
-  AND NOT (schema='main' AND name IN ('_cnpj_publish', '_cnpj_transform', '_cnpj_removed', '_cnpj_storage', '_cnpj_estabelecimentos_removed', '_cnpj_estabelecimentos_merged'));
+  AND NOT (schema='main' AND name IN ('_cnpj_publish', '_cnpj_transform', '_cnpj_removed', '_cnpj_storage', '_cnpj_estabelecimentos_removed', '_cnpj_estabelecimentos_merged', '_cnpj_numeric_excluded'));
 DROP TABLE snapshot_layout_check;
 
 CREATE TABLE IF NOT EXISTS _cnpj_import (archive TEXT,

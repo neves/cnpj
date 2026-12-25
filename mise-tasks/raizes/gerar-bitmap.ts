@@ -20,7 +20,7 @@ const bits = Buffer.alloc(100_000_000 / 8);
 using db = new Database(source, { readonly: true });
 const end = phase("bitmap.build");
 for (const { cnpj_basico: root } of db
-  .query("SELECT cnpj_basico FROM empresas ORDER BY cnpj_basico")
+  .query("SELECT cnpj_basico FROM empresas WHERE cnpj_basico NOT GLOB '*[^0-9]*' ORDER BY cnpj_basico")
   .iterate() as Iterable<{ cnpj_basico: string | number }>) {
   let value: string;
   if (

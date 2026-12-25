@@ -191,8 +191,8 @@ test("hash excludes keys, preserves boundaries and uses only validated company b
       using db = new Database(b);
       db.run("UPDATE empresas SET cnpj_basico='AB123456' WHERE cnpj_basico=0");
     }
-    expect((await hashIndex(b, "empresas", 4))!.bitmap).toBeUndefined();
-    expect(await Bun.file(bitmapPath).exists()).toBe(false);
+    expect((await hashIndex(b, "empresas", 4))!.bitmap).toBeDefined();
+    expect(await Bun.file(bitmapPath).exists()).toBe(true);
     expect(
       changes(
         "empresas",
@@ -200,13 +200,13 @@ test("hash excludes keys, preserves boundaries and uses only validated company b
         [old, (await hashIndex(b, "empresas", 4))!],
         [5, 4],
       ),
-    ).toContainEqual(["AB123456", 1]);
+    ).toContainEqual([0, 0]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("non-numeric or out-of-range company roots disable the bitmap without dropping rows", async () => {
+test("exclude non-decimal roots and keep the legacy fallback for invalid numeric storage", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hash-roots-"));
   try {
     for (const [i, value] of [
@@ -223,12 +223,13 @@ test("non-numeric or out-of-range company roots disable the bitmap without dropp
         "(cnpj_basico) VALUES (0),(" + value + "),(7)",
       );
       const index = (await hashIndex(path, "empresas", 3))!;
-      expect(index.bitmap).toBeUndefined();
+      const excluded = [0, 2, 4].includes(i);
+      expect(!!index.bitmap).toBe(excluded);
       expect(await Bun.file(join(dir, String(i), "cnpj.bitmap")).exists()).toBe(
-        false,
+        excluded,
       );
       using db = new Database(index.path, { readonly: true });
-      expect(db.query("SELECT count(*) FROM empresas").values()).toEqual([[3]]);
+      expect(db.query("SELECT count(*) FROM empresas").values()).toEqual([[excluded ? 2 : 3]]);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -360,7 +361,6 @@ test("ordered differences preserve mixed key types and changed partner counts", 
     expect(changes(table, [a, b], [prev, next], [5, 6])).toEqual([
       [1, 0],
       [1, 1],
-      ["AB123456", 1],
     ]);
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -22,13 +22,13 @@ for table in ["empresas", "socios", "simples", "estabelecimentos"]:
     )
     if table == "estabelecimentos":
         for r, o, d in db.execute(
-            "SELECT cnpj_basico,cnpj_ordem,cnpj_dv FROM estabelecimentos WHERE evento<>3"
+            "SELECT cnpj_basico,cnpj_ordem,cnpj_dv FROM estabelecimentos WHERE evento<>3 AND cnpj_basico NOT GLOB '*[^0-9]*' AND cnpj_ordem NOT GLOB '*[^0-9]*'"
         ):
             roots.add(r)
             changed.add((r, o, d))
     else:
         common.update(
-            r for (r,) in db.execute("SELECT DISTINCT cnpj_basico FROM " + table)
+            r for (r,) in db.execute("SELECT DISTINCT cnpj_basico FROM " + table + " WHERE cnpj_basico NOT GLOB '*[^0-9]*'")
         )
     db.close()
 roots.update(common)
@@ -37,7 +37,6 @@ for i in range(100000):
     for p in range(offsets[i], offsets[i + 1], 3):
         k = int.from_bytes(branches[p : p + 3], "little")
         existing[i * 1000 + k // 10000] += 1
-existing[0] += 1  # the only alphanumeric establishment in December
 
 
 def primary(r):

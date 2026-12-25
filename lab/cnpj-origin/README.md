@@ -48,7 +48,7 @@ bun lab/cnpj-origin/server.ts "$DATA" 2026-12
 curl -i http://127.0.0.1:3137/v1/2026-12/00000000000191.json
 ```
 
-A URL usa o CNPJ completo sem máscara, com oito dígitos na raiz, quatro caracteres na ordem e dois dígitos verificadores. O servidor aceita a ordem alfanumérica em maiúsculas da base de dezembro. Valida os DVs e consulta a chave completa. Sem query string. Os únicos métodos admitidos são GET e HEAD. Respostas públicas 200 têm CORS aberto. Formato ou DV inválido gera 400, ausência ou rota fora da versão gera 404, saturação gera 429 e falha de consulta gera 503. Erros usam no-store.
+A URL usa o CNPJ completo sem máscara, com oito dígitos na raiz, quatro dígitos na ordem e dois dígitos verificadores. Valida os DVs e consulta a chave completa. Sem query string. Os únicos métodos admitidos são GET e HEAD. Respostas públicas 200 têm CORS aberto. Formato ou DV inválido gera 400, ausência ou rota fora da versão gera 404, saturação gera 429 e falha de consulta gera 503. Erros usam no-store.
 
 ### Reproduzir
 

@@ -96,7 +96,10 @@ int main() {
               unsigned(a),
               unsigned(d),
               unsigned((a >> 32) | ((d >> 32) << 2) | (kind << 4))};
-          assert(fwrite(row, sizeof row, 1, out) == 1);
+          bool numeric = true;
+          for (auto order = o; order; order /= 36)
+            numeric = numeric && order % 36 <= 9;
+          if (numeric) assert(fwrite(row, sizeof row, 1, out) == 1);
           q++;
         }
       }

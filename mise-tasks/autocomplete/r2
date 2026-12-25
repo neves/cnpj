@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Empacota e publica o experimento de autocomplete no R2"
+#USAGE arg "<acao>" help="gerar ou publicar"
+#USAGE arg "<mes>" help="Competência YYYY-MM"
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+[[ $2 =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || exit 2
+dir="tmp/autocomplete-r2-fixed-$2"
+case "$1" in
+  gerar)
+    mkdir -p tmp
+    exec bun lab/autocomplete-r2/pack.mjs "$2" "$dir"
+    ;;
+  publicar) exec bun lab/autocomplete-r2/upload.mjs "$dir" "$2" ;;
+  *) exit 2 ;;
+esac

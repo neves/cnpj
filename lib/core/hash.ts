@@ -3,7 +3,7 @@ import { constants, Database } from "bun:sqlite";
 import { mkdir, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { hashBackend } from "./native.ts";
-import { comparisonValue, layouts, logradouroTypes } from "./layout.ts";
+import { comparisonValue, layouts, logradouroTypes, numericCnpjPredicate } from "./layout.ts";
 import { inventory } from "./inventory.ts";
 import { readonlyUri, snapshotFile, manifest } from "./snapshot.ts";
 
@@ -32,6 +32,7 @@ async function identity(source: string, table: Table) {
   const s = await stat(source, { bigint: true });
   return JSON.stringify([
     version,
+    "numeric-cnpj-v1",
     table,
     layouts[table],
     source,
@@ -96,6 +97,7 @@ async function build(
   source: string,
   table: Table,
   signature: string,
+  expected: number,
 ) {
   using db = new Database(
     path,
@@ -128,17 +130,21 @@ async function build(
   const { changes } = db.run(`
     INSERT INTO main.${table}
     SELECT ${key}, ${hash(payload)}${partners ? ", 1" : ""}
-    FROM src.${table} NOT INDEXED WHERE ${finish ? "mark_root(cnpj_basico)" : "true"}
+    FROM src.${table} NOT INDEXED WHERE (${numericCnpjPredicate(table)}) AND ${finish ? "mark_root(cnpj_basico)" : "true"}
     ${partners ? "ON CONFLICT DO UPDATE SET copies = copies + 1" : ""}
   `);
   const bits = finish?.() ?? null;
   const digest = bits ? Bun.CryptoHasher.hash("sha256", bits, "hex") : null;
+  // Legacy releases may include excluded rows in their published counts.
+  const rows = changes === expected ? changes : db.query<{ rows: number }, []>(
+    `SELECT count(*) AS rows FROM src.${table}`,
+  ).get()!.rows;
   db.query("INSERT INTO metadata VALUES (?,?,?)").run(
     signature,
-    changes,
+    rows,
     digest,
   );
-  return { signature, rows: changes, bitmap_sha256: digest, bits };
+  return { signature, rows, bitmap_sha256: digest, bits };
 }
 
 async function removeBitmap(source: string) {
@@ -164,7 +170,7 @@ export async function hashIndex(
       console.log("Indexando hashes de " + source);
       const partial = join(temp, "index.sqlite");
       try {
-        const built = await build(partial, source, table, signature);
+        const built = await build(partial, source, table, signature, expected);
         if (built.rows !== expected)
           throw new Error("Contagem diverge do manifesto: " + table);
         fresh = built.bits;

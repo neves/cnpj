@@ -17,7 +17,7 @@ import {
   openSnapshot,
   snapshotFile,
 } from "../../lib/core/snapshot.ts";
-import { layouts, logradouroTypes, storageValues } from "../../lib/core/layout.ts";
+import { hasNonNumericCnpjKey, layouts, logradouroTypes, storageValues } from "../../lib/core/layout.ts";
 import { resolve } from "node:path";
 import { csvBatches, discover } from "../../lib/release/archive.ts";
 startTask("base:validar");
@@ -154,7 +154,7 @@ async function compareRows(
       : `SELECT rowid, * FROM ${j.table} WHERE rowid BETWEEN ? AND ? ORDER BY rowid`,
   );
   const limit = complete ? count : Math.min(count, 64);
-  let seen = 0;
+  let seen = 0, excluded = 0;
   try {
     for await (const [, csv] of csvBatches(
       j.path,
@@ -169,6 +169,10 @@ async function compareRows(
       let actualIndex = 0;
       for (const [k, row] of csv.entries()) {
         const sourceRowid = first + k;
+        if (hasNonNumericCnpjKey(j.table, row)) {
+          excluded++;
+          continue;
+        }
         const removedRow = removed.get(sourceRowid);
         if (removedRow) {
           const key = row[columns.indexOf("cnpj_basico")];
@@ -247,7 +251,7 @@ async function compareRows(
     if (seen !== (complete ? count : Math.min(count, 64)))
       throw new Error(`CSV row count mismatch in ${j.archive}/${j.member}`);
     return (
-      seen -
+      seen - excluded -
       [...removed.keys()].filter(
         (rowid) => rowid >= start && rowid < start + seen,
       ).length -
@@ -436,6 +440,12 @@ async function main() {
       ids.set(row.source_rowid, row);
       removedByTable.set(table, ids);
     }
+    const excludedByTable = new Map(
+      (db.query("SELECT 1 FROM main.sqlite_schema WHERE name='_cnpj_numeric_excluded'").get()
+        ? db.query<{ table_name: string; rows: number }, []>(
+        "SELECT table_name,rows FROM _cnpj_numeric_excluded",
+      ).all() : []).map(({ table_name, rows }) => [table_name, rows]),
+    );
     let total = 0,
       compared = 0;
     for (const table of Object.keys(layouts) as Table[]) {
@@ -491,7 +501,7 @@ async function main() {
         db.query<{ n: number }, []>(`SELECT count(*) AS n FROM ${table}`).get()!
           .n;
       const expectedRetained =
-        expected -
+        expected - (excludedByTable.get(table) ?? 0) -
         (table === "estabelecimentos"
           ? establishments.removed
           : (removedByTable.get(table)?.size ?? 0));

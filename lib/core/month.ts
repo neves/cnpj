@@ -51,5 +51,5 @@ export async function diffSignature(
     const file = await stat(path, { bigint: true });
     identity.push([path, String(file.size), String(file.mtimeNs)]);
   }
-  return JSON.stringify([previous, current, identity]);
+  return JSON.stringify(["numeric-cnpj-v1", previous, current, identity]);
 }

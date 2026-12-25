@@ -111,6 +111,6 @@ int main(int argc, char **argv) {
   assert(limit == "256" || limit == "64");
   const string base = "tmp/range-cep/partition-";
   search(load<uint8_t>((base + "roots" + limit).c_str(), 100000000), {});
-  search(load<uint8_t>((base + "lengths" + limit).c_str(), 3315373),
-         load<double>("tmp/range-cep/partition-keys", 3315373));
+  search(load<uint8_t>((base + "lengths" + limit).c_str(), 3315372),
+         load<double>("tmp/range-cep/partition-keys", 3315372));
 }

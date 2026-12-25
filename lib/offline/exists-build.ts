@@ -29,20 +29,17 @@ export function buildIndex(source: string, output: string, activeOnly = false) {
   }
 
   // The snapshot's primary key already orders the records by root and order.
-  const rows = db.query<{ root: number; ord: number | string }, []>(
+  const rows = db.query<{ root: number | string; ord: number | string }, []>(
     `SELECT cnpj_basico AS root, cnpj_ordem AS ord FROM estabelecimentos ${filter} ORDER BY cnpj_basico, cnpj_ordem`,
   );
   for (const { root, ord } of rows.iterate()) {
-    if (!Number.isInteger(root) || root < 0 || root >= 1e8)
-      throw Error(`Invalid numeric root: ${root}`);
-    if (
-      typeof ord === "string" &&
-      /^[A-Z0-9]{4}$/.test(ord) &&
-      /[A-Z]/.test(ord)
-    ) {
+    if ((typeof root === "string" && /[^0-9]/.test(root)) ||
+        (typeof ord === "string" && /[^0-9]/.test(ord))) {
       skipped++;
       continue;
     }
+    if (typeof root !== "number" || !Number.isInteger(root) || root < 0 || root >= 1e8)
+      throw Error(`Invalid numeric root: ${root}`);
     if (
       typeof ord !== "number" ||
       !Number.isInteger(ord) ||

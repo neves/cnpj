@@ -106,7 +106,7 @@ int main() {
   }
   out.write((char *)pages.data(), pages.size());
   cout << written << " " << out.tellp() << endl;
-  assert(written == 74791846 && out.tellp() == 426369024);
+  assert(written == 74791845 && out.tellp() == 426369024);
   out.close();
   assert(out);
 }

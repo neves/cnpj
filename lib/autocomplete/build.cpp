@@ -82,6 +82,7 @@ void extract(fs::path src, fs::path tmp) {
  CAST(ddd_2 AS TEXT),CAST(telefone_2 AS TEXT),correio_eletronico),
  printf('%s%02d',situacao_cadastral,motivo_situacao_cadastral),data_situacao_cadastral
  FROM estabelecimentos WHERE situacao_cadastral )") + (inactive ? "IS NOT '02'" : "= '02'") +
+ " AND cnpj_basico NOT GLOB '*[^0-9]*' AND cnpj_ordem NOT GLOB '*[^0-9]*' AND cnpj_dv NOT GLOB '*[^0-9]*'"
  " ORDER BY cnpj_basico,cnpj_ordem,cnpj_dv");
   Cursor c(
       src / "empresas.sqlite",
@@ -106,7 +107,7 @@ void extract(fs::path src, fs::path tmp) {
       snprintf(key, sizeof key, "%08d%s%02d", id, e.str(1).c_str(), e.num(2));
     string k = key;
     require(k.size() == 14 && k.substr(8, 4) != "0000" &&
-                k.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") ==
+                k.find_first_not_of("0123456789") ==
                     string::npos,
             "Invalid key");
     auto company = c.str(1), unit = e.str(3);
@@ -240,7 +241,7 @@ Record convert(Row r, int group, int &slot) {
   string id = r.str(0);
   require(id.size() == 14 &&
               id.substr(0, 8).find_first_not_of("0123456789") == string::npos &&
-              id.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") ==
+              id.find_first_not_of("0123456789") ==
                   string::npos,
           "Invalid CNPJ");
   for (int u = 12; u <= 13; u++) {
@@ -408,7 +409,7 @@ void pack(fs::path src, fs::path dest) {
   ofstream headers;
   headers.exceptions(ios::badbit | ios::failbit);
   headers.open(dest / "assets" / "_headers");
-  headers << "/*\n  Access-Control-Allow-Origin: *\n";
+  headers << "/*\n  Access-Control-Allow-Origin: *\n  Access-Control-Expose-Headers: CF-Cache-Status\n";
   headers.close();
   atomic<bool> failed = false;
   string error;
@@ -421,6 +422,7 @@ void pack(fs::path src, fs::path dest) {
     try {
       array<vector<Record>, 100> groups;
       scan(src / to_string(g), [&](Row r) {
+        if (r.str(0).find_first_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") != string::npos) return;
         int slot;
         auto a = convert(r, g, slot);
         groups[slot].push_back(move(a));

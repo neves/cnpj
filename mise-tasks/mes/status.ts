@@ -36,10 +36,14 @@ async function snapshot(month: string) {
   const ledger = join(dir, "_cnpj_import.sqlite");
   let version = 0;
   let imported = false;
+  let numericOnly = false;
   let wrongPartition = false;
   const archives = new Set<string>();
   if (await exists(ledger)) {
     using db = new Database(ledger, { readonly: true });
+    numericOnly = !!db.query(
+      "SELECT 1 FROM sqlite_schema WHERE name='_cnpj_numeric_excluded'",
+    ).get();
     const rows = db
       .query<{ archive: string; member: string; complete: number }, []>(
         "SELECT archive, member, done=1 AND offset=size AS complete FROM _cnpj_import",
@@ -81,7 +85,7 @@ async function snapshot(month: string) {
     if (!present) return packed ? "compactada" : "ausente";
     if (!signature) return "arquivos incompletos";
     if (!imported) return "importação incompleta";
-    if (version < 8) return "transformação pendente";
+    if (version < 8 || !numericOnly) return "transformação pendente";
     return "importada";
   }
   return {
@@ -92,7 +96,7 @@ async function snapshot(month: string) {
     importing,
     version,
     label: describe(),
-    ready: !!signature && imported && version >= 8 && !wrongPartition,
+    ready: !!signature && imported && version >= 8 && numericOnly && !wrongPartition,
     archives,
     signature,
     validated,

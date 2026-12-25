@@ -93,7 +93,7 @@ async function verify(id: string) {
   if (r.m == 2) branches++;
 }
 const sample = db.query(
-  `SELECT printf('%08d',cnpj_basico)||CASE WHEN typeof(cnpj_ordem)='integer' THEN printf('%04d',cnpj_ordem) ELSE cnpj_ordem END||printf('%02d',cnpj_dv) id FROM estabelecimentos WHERE cnpj_basico>=? AND situacao_cadastral${inactive ? '!=' : '='}'02' LIMIT 3`,
+  `SELECT printf('%08d',cnpj_basico)||CASE WHEN typeof(cnpj_ordem)='integer' THEN printf('%04d',cnpj_ordem) ELSE cnpj_ordem END||printf('%02d',cnpj_dv) id FROM estabelecimentos WHERE cnpj_basico>=? AND cnpj_ordem NOT GLOB '*[^0-9]*' AND situacao_cadastral${inactive ? '!=' : '='}'02' LIMIT 3`,
 );
 for (let i = 0; i < 200; i++) {
   for (const r of sample.all(i * 320000) as { id: string }[]) {

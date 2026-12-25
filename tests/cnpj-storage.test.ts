@@ -55,7 +55,7 @@ test("Bun and shell importers store the same explicit SQLite values", async () =
     ]);
     await archive("Cnaes", ["0001234", "123"]);
     const sample: Record<string, string> = {
-      cnpj_basico: "123E0004",
+      cnpj_basico: "12300004",
       cnpj_ordem: "0001",
       cnpj_dv: "09",
       cnae_fiscal_secundaria: "0111301",
@@ -145,7 +145,7 @@ test("Bun and shell importers store the same explicit SQLite values", async () =
       ]);
       expect(read("cnaes")).toEqual([1234, "123"]);
       expect(read("estabelecimentos", Object.keys(sample).join(","))).toEqual([
-        "123E0004",
+        12300004,
         1,
         9,
         111301,
@@ -225,13 +225,14 @@ test("v7 rejects duplicate or NULL Simples roots without losing the v6 rows", as
   );
   transformSnapshot(db);
   db.exec(`DELETE FROM _cnpj_transform WHERE version>=7;
+    DROP TABLE _cnpj_numeric_excluded;
     DROP TABLE simples.simples;
     CREATE TABLE simples.simples (${layouts.simples.split(" ")});
     CREATE INDEX simples.idx_simples_cnpj_basico ON simples(cnpj_basico);
     INSERT INTO simples.simples(cnpj_basico,opcao_simples) VALUES (1,0),(1,1),(NULL,1),('AB123456',1)`);
   expect(() => transformSnapshot(db)).toThrow(/UNIQUE/);
   expect(db.query("SELECT count(*) FROM simples.simples").values()).toEqual([
-    [4],
+    [3],
   ]);
   db.run("DELETE FROM simples.simples WHERE rowid=2");
   expect(() => transformSnapshot(db)).toThrow(/NOT NULL/);
@@ -248,7 +249,6 @@ test("v7 rejects duplicate or NULL Simples roots without losing the v6 rows", as
       .values(),
   ).toEqual([
     [1, 0],
-    ["AB123456", 1],
   ]);
   expect(db.query("PRAGMA simples.index_list(simples)").all()).toMatchObject([
     { origin: "pk", unique: 1 },

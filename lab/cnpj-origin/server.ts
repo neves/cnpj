@@ -87,6 +87,7 @@ export function openSnapshot(dir: string) {
       for (const db of connections) db.close();
     },
     find(cnpj: string) {
+      if (!valid(cnpj)) return null;
       const root = +cnpj.slice(0, 8);
       const order = cnpj.slice(8, 12);
       const estabelecimento = decode(
@@ -128,7 +129,7 @@ export function openSnapshot(dir: string) {
 }
 
 function valid(id: string) {
-  if (!/^\d{8}[A-Z0-9]{4}\d{2}$/.test(id) || id.slice(8, 12) === "0000")
+  if (!/^\d{8}\d{4}\d{2}$/.test(id) || id.slice(8, 12) === "0000")
     return false;
   for (let i = 12; i < 14; i++) {
     let sum = 0;

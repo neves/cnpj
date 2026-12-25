@@ -75,8 +75,7 @@ Content-Range via CORS.
 
 ## Contrato da consulta
 
-O módulo aceita 14 caracteres sem pontuação, raiz numérica e ordem numérica
-ou alfanumérica em maiúsculas. Formato inválido gera TypeError. DV incorreto,
+O módulo aceita 14 caracteres sem pontuação, raiz e ordem numéricas. Formato inválido gera TypeError. DV incorreto,
 ordem 0000 e estabelecimento ausente retornam null. Os campos seguem os
 valores internos do [formato de referência](README.md).
 

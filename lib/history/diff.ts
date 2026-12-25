@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { bitmapEvents, hashIndex, keyFields, type HashIndex } from "../core/hash.ts";
-import { comparisonValue, layouts } from "../core/layout.ts";
+import { comparisonValue, layouts, numericCnpjPredicate } from "../core/layout.ts";
 import { phase } from "../core/log.ts";
 import { readonlyUri } from "../core/snapshot.ts";
 
@@ -93,6 +93,7 @@ function joinChanges(
       1, CASE WHEN a.${keys[0]} IS NULL THEN 1 WHEN b.${keys[0]} IS NULL THEN 0 ELSE 2+side END
     FROM ${source} CROSS JOIN (SELECT 0 side UNION ALL SELECT 1)
     WHERE (CASE side WHEN 0 THEN a.${keys[0]} ELSE b.${keys[0]} END) IS NOT NULL
+    AND CASE side WHEN 0 THEN (${numericCnpjPredicate(table, "a")}) ELSE (${numericCnpjPredicate(table, "b")}) END
     ${filtered ? "" : `AND (a.${keys[0]} IS NULL OR b.${keys[0]} IS NULL OR ${changed})`}`;
 }
 
@@ -104,8 +105,8 @@ function multisetChanges(
 ) {
   const source = (side: string) =>
     filtered
-      ? `temp.changed CROSS JOIN ${side}.${table} USING (${keys.join(", ")})`
-      : `${side}.${table} NOT INDEXED`;
+      ? `temp.changed CROSS JOIN ${side}.${table} AS snapshot USING (${keys.join(", ")})`
+      : `${side}.${table} AS snapshot NOT INDEXED`;
   const columns = fields.join(", ");
   const projected = fields
     .map((field) => `${comparisonValue(table, field, field)} AS ${field}`)
@@ -117,9 +118,9 @@ function multisetChanges(
       : `sum(abs(n)) OVER grupo = 2 AND sum(n) OVER grupo = 0`;
   return `
     WITH RECURSIVE dados AS (
-      SELECT ${projected}, -1 AS sinal FROM ${source("anterior")}
+      SELECT ${projected}, -1 AS sinal FROM ${source("anterior")} WHERE ${numericCnpjPredicate(table, "snapshot")}
       UNION ALL
-      SELECT ${projected}, 1 FROM ${source("atual")}
+      SELECT ${projected}, 1 FROM ${source("atual")} WHERE ${numericCnpjPredicate(table, "snapshot")}
     ), saldos AS (
       SELECT ${columns}, sum(sinal) AS n
       FROM dados GROUP BY ${columns} HAVING sum(sinal) <> 0

@@ -148,7 +148,7 @@ export function criarAutocompleteCnpj(base, obter = fetch) {
   return async (input) => {
     const raw = input.toUpperCase();
     if (
-      !/^(?:\d{8}[0-9A-Z]{4}\d{2}|\d{2}\.\d{3}\.\d{3}\/[0-9A-Z]{4}-\d{2}|\d{12})$/
+      !/^(?:\d{8}\d{4}\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{12})$/
         .test(raw)
     ) throw TypeError("CNPJ inválido");
     const id = raw.replace(/[.\/-]/g, "");

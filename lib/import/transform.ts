@@ -10,7 +10,7 @@ import {
   snapshotFile,
 } from "../core/snapshot.ts";
 
-import { layouts, storageValues } from "../core/layout.ts";
+import { cnpjTables, layouts, numericCnpjPredicate, storageValues } from "../core/layout.ts";
 
 const valueTransformVersion = 4;
 const scoreFields = layouts.empresas.split(" ").slice(1);
@@ -132,6 +132,17 @@ function transformValues(db: Database) {
       PRIMARY KEY(table_name, source_rowid)
     );
   `);
+  // ZIP checkpoints count source rows. Record exclusions separately so raw
+  // positions remain usable for validation and duplicate audits on restart.
+  db.transaction(() => {
+    if (db.query("SELECT 1 FROM main.sqlite_schema WHERE name='_cnpj_numeric_excluded'").get()) return;
+    db.exec("CREATE TABLE _cnpj_numeric_excluded (table_name TEXT PRIMARY KEY, rows INTEGER NOT NULL)");
+    const save = db.query("INSERT INTO _cnpj_numeric_excluded VALUES (?,?)");
+    for (const table of cnpjTables) {
+      const { changes } = db.run(`DELETE FROM ${table}.${table} WHERE NOT (${numericCnpjPredicate(table)})`);
+      save.run(table, changes);
+    }
+  }).immediate();
   const marker = db
     .query<
       { version: number; removed: number },

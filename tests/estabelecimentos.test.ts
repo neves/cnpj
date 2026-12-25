@@ -58,7 +58,7 @@ test("conflicting payload aborts the rebuild without losing any source rows", ()
 test("CNPJ ordered reads use the primary table without a temporary sort", () => {
   using db = fixture();
   db.run(
-    "INSERT INTO estabelecimentos(cnpj_basico,cnpj_ordem,cnpj_dv) VALUES ('AB123456',1,0)",
+    "INSERT INTO estabelecimentos(cnpj_basico,cnpj_ordem,cnpj_dv) VALUES ('AB123456',1,0),(0,'E08G',12)",
   );
   transformSnapshot(db);
   const plan = db
@@ -73,10 +73,10 @@ test("CNPJ ordered reads use the primary table without a temporary sort", () => 
   expect(
     db
       .query(
-        "SELECT cnpj_basico FROM estabelecimentos WHERE cnpj_basico='AB123456'",
+        "SELECT cnpj_basico FROM estabelecimentos WHERE cnpj_basico='AB123456' OR cnpj_ordem='E08G'",
       )
       .values(),
-  ).toEqual([["AB123456"]]);
+  ).toEqual([]);
   db.clearQueryCache();
   db.exec(schema);
   expect(transformSnapshot(db).establishmentsRemoved).toBe(2);

@@ -38,7 +38,8 @@ test("diff mensal preserva multiplicidade e chaves compostas inteiras", async ()
       db.exec(`INSERT INTO empresas(cnpj_basico,razao_social) VALUES
         (1,'igual'),(1,'${old ? "antes" : "depois"}'),(${old ? 2 : 3},'única');
         INSERT INTO estabelecimentos(cnpj_basico,cnpj_ordem,cnpj_dv,nome_fantasia)
-          VALUES (1,1,9,${old ? "NULL" : "''"}),(1,2,80,'igual');
+          VALUES (1,1,9,${old ? "NULL" : "''"}),(1,2,80,'igual'),
+                 (0,'E08G',12,'${old ? "antes" : "depois"}');
         INSERT INTO socios(cnpj_basico,nome_socio) VALUES (1,'A'),(1,'${old ? "A" : "B"}');`);
       for (const table of ["empresas", "estabelecimentos", "socios"]) {
         db.run(

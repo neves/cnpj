@@ -41,8 +41,7 @@ for (const r of [
     if (x === r) add(r, 1, row);
   }
 }
-let alpha = 0,
-  rare = false;
+let rare = false;
 for (let i = 0; i < 42500; i++) {
   const start = 428904000 + i * 1016,
     g = bits(src.subarray(start, start + 1016));
@@ -53,16 +52,15 @@ for (let i = 0; i < 42500; i++) {
     const r = q * 42500 + ((i + 42500 - ((7919 * (o - 1)) % 42500)) % 42500);
     const row = decode(g, r, true);
     const a = /[a-z]/.test(o.toString(36));
-    if (a) alpha++;
+    if (a) continue;
     if (!rare && Math.floor(row[0] / 100) === 1) {
       add(r, o, row);
       rare = true;
     }
-    if (a || (j === 0 && i % 97 === 0) || o === parseInt("9999", 36))
+    if ((j === 0 && i % 97 === 0) || o === parseInt("9999", 36))
       add(r, o, row);
   }
 }
-assert.equal(alpha, 1);
 function originalBranch(r, o) {
   const i = (r + 7919 * (o - 1)) % 42500,
     start = 428904000 + i * 1016,

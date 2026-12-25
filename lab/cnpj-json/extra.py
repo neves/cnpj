@@ -63,9 +63,6 @@ def load_factors():
                 int.from_bytes(hashlib.sha256(key.encode()).digest()[:4], "big")
                 % len(bins)
             ] += 1
-    bins[
-        int.from_bytes(hashlib.sha256(b"00000000E08G").digest()[:4], "big") % len(bins)
-    ] += 1
     return {
         "total": sum(bins),
         "empty": bins.count(0),

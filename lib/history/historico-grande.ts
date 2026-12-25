@@ -1,5 +1,5 @@
 import { Database, constants } from "bun:sqlite";
-import { layouts } from "../core/layout.ts";
+import { layouts, numericCnpjPredicate } from "../core/layout.ts";
 import { keyFields } from "../core/hash.ts";
 import { previousMonth } from "../core/month.ts";
 import { readonlyUri } from "../core/snapshot.ts";
@@ -102,7 +102,7 @@ export function appendLargeDiff(
         count(*) FILTER(WHERE inicio=1) inclusoes,
         count(*) FILTER(WHERE inicio=2) alteracoes,
         count(*) FILTER(WHERE NOT ((n=1 AND inicio IN (0,1)) OR (n=2 AND inicio=2 AND fim=3))) invalidos
-      FROM (SELECT min(evento) inicio,max(evento) fim,count(*) n FROM src.${table}
+      FROM (SELECT min(evento) inicio,max(evento) fim,count(*) n FROM src.${table} WHERE ${numericCnpjPredicate(table)}
         GROUP BY ${keyFields(table).join(", ")}, mudanca_id)
     `,
       )
@@ -121,7 +121,7 @@ export function appendLargeDiff(
       );
       const result = db
         .query(
-          `INSERT INTO ${table}_historico SELECT ?, ${layouts[table].split(" ").join(", ")}, mudanca_id, evento FROM src.${table}`,
+          `INSERT INTO ${table}_historico SELECT ?, ${layouts[table].split(" ").join(", ")}, mudanca_id, evento FROM src.${table} WHERE ${numericCnpjPredicate(table)}`,
         )
         .run(month);
       if (

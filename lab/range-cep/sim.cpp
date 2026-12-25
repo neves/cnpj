@@ -20,7 +20,7 @@ int main() {
     counts[6] += !!r.phone(1);
     counts[7] += r.o > 9999;
   });
-  assert(total == 74791846);
+  assert(total == 74791845);
   for (auto x : counts)
     printf("%u ", x);
   puts("");

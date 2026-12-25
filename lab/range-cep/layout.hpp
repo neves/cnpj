@@ -49,8 +49,8 @@ struct Source {
       pos += 4;
       return v;
     };
-    branches.reserve(3315373);
-    for (U i = 0; i < 74791846; i++) {
+    branches.reserve(3315372);
+    for (U i = 0; i < 74791845; i++) {
       U r = word();
       if (i < 71476473) {
         assert(!roots[r]);

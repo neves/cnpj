@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
   }
   for (auto out : files)
     assert(!fclose(out));
-  assert(count == (active ? 28951681 : 74791846));
+  assert(count == (active ? 28951681 : 74791845));
   printf("0001 %zu demais %zu\n", rows.size(), count - rows.size());
   printf("%u OK\n", count);
 }

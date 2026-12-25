@@ -139,6 +139,6 @@ int main() {
   }
   for (auto out : files)
     assert(!fclose(out));
-  assert(count == 74791846);
+  assert(count == 74791845);
   printf("%u OK\n", count);
 }
