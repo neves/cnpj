@@ -1,4 +1,4 @@
-import { numericCnpjPredicate } from "../../lib/core/layout.ts";
+import { numericCnpjPredicate } from "../../lib/core/cnpj.ts";
 import type initSqlJs from "sql.js";
 import type { Database } from "sql.js";
 

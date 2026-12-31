@@ -11,7 +11,7 @@ bun run explorer
 
 O servidor de desenvolvimento abre em [127.0.0.1:3000](http://127.0.0.1:3000/). Atualize a página para carregar mudanças. Use `PORT` para escolher outra porta.
 
-O [explorador online](https://neves.github.io/cnpj/) inclui o catálogo de releases no HTML. O GitHub Pages é atualizado após mudanças no explorador, nas releases ou ao concluir os workflows de publicação e comparação. Para atualizar manualmente, execute [Publicar explorador no GitHub Pages](https://github.com/neves/cnpj/actions/workflows/explorer-pages.yml).
+O [explorador online](https://neves.github.io/cnpj/) inclui o catálogo de releases no HTML. O GitHub Actions gera o HTML a partir da `main` e publica apenas o conteúdo de `apps/explorer/dist` no GitHub Pages. A publicação ocorre após mudanças no explorador, no filtro de CNPJ ou nas releases e ao concluir os workflows de publicação e comparação. Para atualizar manualmente, execute [Publicar explorador no GitHub Pages](https://github.com/neves/cnpj/actions/workflows/explorer-pages.yml) na `main`.
 
 O catálogo é gerado ao iniciar o servidor local ou executar `bun run explorer:build`. Se atingir o limite da API, use `GH_TOKEN="$(gh auth token)" bun run explorer` com o GitHub CLI autenticado. Reinicie o servidor para atualizar o catálogo.
 

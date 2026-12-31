@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/explorer/**'
+      - 'lib/core/cnpj.ts'
       - 'package.json'
       - 'bun.lock'
       - '.github/workflows/explorer-pages.yml'
@@ -38,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   build:
-    if: github.event_name != 'release'
+    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
