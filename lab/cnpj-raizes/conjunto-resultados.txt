@@ -1,0 +1,21 @@
+norm=0 numero=0 complemento=0 algum=0 sn=7023848
+norm=0 modo=3 lim=10 entradas=121409 tabela=1666288 total=1059749961
+norm=0 modo=0 lim=100 entradas=22806 tabela=185624 total=1121506773
+norm=0 modo=1 lim=100 entradas=22806 tabela=231238 total=1098997183
+norm=0 modo=2 lim=100 entradas=22806 tabela=276852 total=1080133023
+norm=0 modo=3 lim=100 entradas=37589 tabela=575569 total=1070203665
+norm=0 modo=3 lim=1000 entradas=7498 tabela=93101 total=1098350704
+norm=1 numero=3711625 complemento=8437429 algum=11675569 sn=7023848
+norm=1 modo=3 lim=10 entradas=119741 tabela=1612337 total=1045307810
+norm=1 modo=0 lim=100 entradas=22774 tabela=185402 total=1089953483
+norm=1 modo=1 lim=100 entradas=22774 tabela=230952 total=1072270848
+norm=1 modo=2 lim=100 entradas=22774 tabela=276502 total=1061489649
+norm=1 modo=3 lim=100 entradas=36384 tabela=526902 total=1055741529
+norm=1 modo=3 lim=1000 entradas=7276 tabela=88733 total=1081198001
+norm=1 numero=3711625 complemento=8437429 algum=11675569 sn=7023848
+lim=10 decimal=1045116757 bytes=1040372090
+norm=1 modo=3 lim=10 entradas=119741 tabela=1612337 total=1045307810
+lim=100 decimal=1054615005 bytes=1044661868
+norm=1 modo=3 lim=100 entradas=36384 tabela=526902 total=1055741529
+lim=1000 decimal=1075547424 bytes=1057002615
+norm=1 modo=3 lim=1000 entradas=7276 tabela=88733 total=1081198001

@@ -9,3 +9,6 @@ tmp/
 /data/exports/
 
 /apps/explorer/dist/
+
+/data/cnpjs.bin
+/data/cnpjs.bin.*.tmp

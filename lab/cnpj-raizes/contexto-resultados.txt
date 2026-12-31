@@ -1,0 +1,11 @@
+norm=1 numero=3711625 complemento=8437429 algum=11675569 sn=7023848
+frases=1 contextos=0 inicio_por_numero=0 tabelas=1612594 total=1040372090
+frases=1 contextos=5 inicio_por_numero=0 tabelas=2008698 total=1039450675
+frases=1 contextos=16 inicio_por_numero=0 tabelas=2890150 total=1038853228
+frases=1 contextos=64 inicio_por_numero=0 tabelas=4084694 total=1038567166
+frases=1 contextos=64 inicio_por_numero=1 tabelas=4409404 total=1038162465
+frases=0 contextos=0 inicio_por_numero=0 tabelas=1612594 total=1044903169
+frases=0 contextos=5 inicio_por_numero=0 tabelas=2008790 total=1042620048
+frases=0 contextos=16 inicio_por_numero=0 tabelas=2890934 total=1040820604
+frases=0 contextos=64 inicio_por_numero=0 tabelas=4085562 total=1039784573
+frases=0 contextos=64 inicio_por_numero=1 tabelas=4313276 total=1039331278

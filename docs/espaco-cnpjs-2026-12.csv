@@ -1,0 +1,14 @@
+Campo;Bits por registro;MB;% do binário
+CNPJ sem dígitos verificadores;40;373,959225;25,000
+Telefone principal com DDD;34;317,865341;21,250
+CEP;27;252,422477;16,875
+Data de abertura;16;149,583690;10,000
+Data da situação cadastral;16;149,583690;10,000
+CNAE principal;11;102,838787;6,875
+Natureza jurídica;8;74,791845;5,000
+Situação cadastral;3;28,046942;1,875
+Porte da empresa;2;18,697961;1,250
+Matriz ou filial;1;9,348981;0,625
+Optante pelo Simples;1;9,348981;0,625
+Optante pelo MEI;1;9,348981;0,625
+Total;160;1.495,836900;100,000
