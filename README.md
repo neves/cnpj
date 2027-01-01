@@ -2,6 +2,15 @@
 
 Baixe as [bases mensais do CNPJ e os comparativos entre meses](https://github.com/neves/cnpj/releases) gerados a partir dos dados abertos da Receita Federal.
 
+## Download dos ZIPs originais do CNPJ
+
+- **Receita Federal (fonte oficial)** — https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9/
+- **Casa dos Dados (espelho usado no processamento mensal)** — https://dados-abertos-rf-cnpj.casadosdados.com.br/arquivos/
+
+Para baixar um arquivo, acrescente ao endereço a pasta da publicação e o nome do ZIP.
+A Receita usa `AAAA-MM/Empresas0.zip`. O espelho usa `AAAA-MM-DD/Empresas0.zip`.
+O [script mensal](mise-tasks/mes/processar.ts) escolhe a data mais recente disponível no mês.
+
 ## Explorar as bases
 
 Abra o [explorador online](https://neves.github.io/cnpj/). Para rodar localmente com Bun, execute na raiz do projeto e acesse [127.0.0.1:3000](http://127.0.0.1:3000/).

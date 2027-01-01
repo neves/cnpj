@@ -1,0 +1,12 @@
+[package]
+name = "cnpj"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false }
+serde_json = "1"
+
+[profile.release]
+strip = true

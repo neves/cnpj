@@ -4,6 +4,21 @@ const EPOCA = Date.UTC(1890, 0, 1);
 const DIA = 86400000;
 const AUSENTE = 65535;
 
+// Formato do arquivo com índice de prefixo:
+//   magic (4 bytes)  — "CNPJ"
+//   max_prefix (4 bytes uint32 big-endian) — prefixo mais alto presente
+//   índice (max_prefix+2 entradas, uint32 big-endian) — índice[p] = primeiro registro com prefixo >= p
+//   registros (N × REGISTRO bytes)
+export const MAGIC = 0x434e504a; // "CNPJ"
+// Offset em bytes onde começam os registros dado max_prefix.
+export function offsetRegistros(maxPrefix: number) {
+  return 8 + (maxPrefix + 2) * 4;
+}
+// Extrai os 3 bytes superiores de uma chave de 5 bytes (bits 39..16).
+export function prefixoChave(chave: number) {
+  return Math.floor(chave / 65536);
+}
+
 export function criarCodificador() {
   const dias = new Map<number, number>();
   for (let i = 0; i < AUSENTE; i++) {
@@ -23,8 +38,8 @@ export function criarCodificador() {
   };
 }
 
-export function abertura(dados: Uint8Array, indice: number) {
-  return lerData(dados, indice * REGISTRO + 5);
+export function abertura(dados: Uint8Array, indice: number, base = 0) {
+  return lerData(dados, base + indice * REGISTRO + 5);
 }
 function lerData(dados: Uint8Array, pos: number) {
   const dias = dados[pos]! * 256 + dados[pos + 1]!;
@@ -56,8 +71,8 @@ export function codificarCep(cep: number | string | null) {
   return Number.isInteger(n) && n >= 0 && n <= 99999999 ? n : MASCARA_CEP;
 }
 
-export function lerCep(dados: Uint8Array, indice: number) {
-  const pos = indice * REGISTRO + 8;
+export function lerCep(dados: Uint8Array, indice: number, base = 0) {
+  const pos = base + indice * REGISTRO + 8;
   const cep =
     ((dados[pos]! & 7) << 24) |
     (dados[pos + 1]! << 16) |
@@ -108,8 +123,8 @@ export function escreverCampos(
   return b.writeUInt16BE(data, pos + 10);
 }
 
-export function lerCampos(dados: Uint8Array, indice: number) {
-  const p = indice * REGISTRO;
+export function lerCampos(dados: Uint8Array, indice: number, base = 0) {
+  const p = base + indice * REGISTRO;
   const atividade = (dados[p + 8]! >> 3) * 64 + (dados[p + 12]! >> 2);
   let valor = dados[p + 12]! & 3;
   for (let i = p + 13; i <= p + 16; i++) valor = valor * 256 + dados[i]!;
@@ -121,9 +136,9 @@ export function lerCampos(dados: Uint8Array, indice: number) {
         (valor % 2 === 0 ? "9" : "") +
         String(n % 100000000).padStart(8, "0");
   return {
-    dataAbertura: abertura(dados, indice),
+    dataAbertura: abertura(dados, indice, base),
     ...indicadores(dados[p + 7]!),
-    cep: lerCep(dados, indice),
+    cep: lerCep(dados, indice, base),
     cnaePrincipal: atividade
       ? String(cnaes[atividade - 1]).padStart(7, "0")
       : null,
